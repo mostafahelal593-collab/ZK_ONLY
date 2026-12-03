@@ -4,7 +4,7 @@ import clsx from 'clsx';
 export default function BrandLogo({ size = 'sm', framed = false, className }: { size?: 'sm' | 'lg'; framed?: boolean; className?: string }) {
   const img = (
     <img
-      src="/logo.jpeg"
+      src="/logo.png"
       alt="TARABUT TECH"
       className={clsx('object-contain', size === 'lg' ? 'h-20 mx-auto' : 'h-10', className)}
     />
