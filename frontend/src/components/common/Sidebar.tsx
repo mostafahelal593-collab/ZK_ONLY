@@ -24,13 +24,13 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
       <aside
         className={clsx(
           'fixed lg:sticky top-0 z-40 h-screen w-64 shrink-0 bg-primary text-white flex flex-col border-e-4 border-primary-light transition-transform',
-          'start-0 lg:translate-x-0',
+          'start-0 lg:!translate-x-0',
           open ? 'translate-x-0' : 'ltr:-translate-x-full rtl:translate-x-full',
         )}
       >
         <div className="flex items-center justify-between p-5 border-b border-primary-light/40">
           <div>
-            <BrandLogo light />
+            <BrandLogo size="sm" framed />
             <div className="text-xs text-blue-200 mt-2">{t('app.title')}</div>
           </div>
           <button className="lg:hidden" onClick={onClose} aria-label="close"><X size={20} /></button>

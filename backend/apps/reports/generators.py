@@ -627,7 +627,17 @@ REPORTS: dict[str, type[BaseReport]] = {cls.key: cls for cls in (
 )}
 
 
+# أسماء بديلة تستخدمها الواجهة الأمامية
+REPORT_ALIASES = {
+    "deduction_summary": "deductions",
+    "attendance_by_department": "by_department",
+    "attendance_by_branch": "by_branch",
+    "employee_leave": "leaves",
+}
+
+
 def get_report(key: str) -> BaseReport:
+    key = REPORT_ALIASES.get(key, key)
     if key not in REPORTS:
         raise KeyError(key)
     return REPORTS[key]()

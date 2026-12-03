@@ -25,3 +25,13 @@ def test_report_data_and_exports(auth_client, employee, key):
 def test_report_list(auth_client):
     r = auth_client.get("/api/reports/")
     assert r.status_code == 200 and len(r.data) == 13
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("alias", ["deduction_summary", "attendance_by_department", "attendance_by_branch", "employee_leave"])
+def test_frontend_aliases_and_data_path(auth_client, alias):
+    r = auth_client.get(f"/api/reports/{alias}/data/", {"start_date": "2026-12-01", "end_date": "2026-12-31"})
+    assert r.status_code == 200, r.content
+    assert "columns" in r.json()
+    e = auth_client.get(f"/api/reports/{alias}/export/", {"format": "excel", "start_date": "2026-12-01", "end_date": "2026-12-31"})
+    assert e.status_code == 200

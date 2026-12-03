@@ -19,7 +19,15 @@ CONTENT_TYPES = {
 
 
 def _filters(request) -> dict:
-    return {k: v for k, v in request.query_params.items() if k in ALLOWED_FILTERS and v not in ("", None)}
+    qp = request.query_params
+    f = {k: v for k, v in qp.items() if k in ALLOWED_FILTERS and v not in ("", None)}
+    # دعم start_date/end_date (أسماء الواجهة) كبديل لـ date_from/date_to
+    if qp.get("start_date"):
+        f.setdefault("date_from", qp["start_date"])
+        f.setdefault("date", qp["start_date"])
+    if qp.get("end_date"):
+        f.setdefault("date_to", qp["end_date"])
+    return f
 
 
 def _scoped_filters(request) -> dict:

@@ -9,5 +9,6 @@ router.register("reports/templates", ReportTemplateViewSet, basename="report-tem
 urlpatterns = router.urls + [
     path("reports/", ReportListView.as_view(), name="report-list"),
     path("reports/<str:report_key>/", ReportDataView.as_view(), name="report-data"),
+    path("reports/<str:report_key>/data/", ReportDataView.as_view(), name="report-data-alias"),
     path("reports/<str:report_key>/export/", ReportExportView.as_view(), name="report-export"),
 ]
