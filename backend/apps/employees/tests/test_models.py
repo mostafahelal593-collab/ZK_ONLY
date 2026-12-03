@@ -49,3 +49,14 @@ def test_employee_eligibility(employee, settings):
     assert employee.is_eligible(date(2026, 11, 30)) is True
     employee.joining_date = None
     assert employee.probation_end_date is None and not employee.is_eligible()
+
+
+@pytest.mark.django_db
+def test_employee_list_includes_shift_name(auth_client, employee):
+    from datetime import date, time
+    from apps.shifts.models import Shift, ShiftEligibility
+    s = Shift.objects.create(name_ar="صباحية", code="M1", start_time=time(8), end_time=time(16))
+    ShiftEligibility.objects.create(employee=employee, shift=s, effective_from=date(2026, 1, 1))
+    r = auth_client.get("/api/employees/")
+    assert r.status_code == 200
+    assert r.json()["results"][0]["shift_name"] == "صباحية"

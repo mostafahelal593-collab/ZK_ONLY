@@ -84,7 +84,8 @@ class EmployeeViewSet(BaseOrgViewSet):
     ordering_fields = ["employee_id", "name_ar", "joining_date", "created_at"]
 
     def get_queryset(self):
-        qs = Employee.objects.filter(is_deleted=False).select_related("branch", "department", "position", "manager")
+        qs = Employee.objects.filter(is_deleted=False).select_related("branch", "department", "position", "manager").prefetch_related(
+            "shift_eligibilities__shift")
         jf, jt = self.request.query_params.get("joined_from"), self.request.query_params.get("joined_to")
         if jf:
             qs = qs.filter(joining_date__gte=jf)

@@ -52,6 +52,13 @@ services:
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_started }
+    # /api/health/ يفحص الاتصال بقاعدة البيانات (python:slim لا يحتوي curl)
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health/', timeout=5).status == 200 else 1)"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
     networks: [attendance_network]
 
   celery_worker:
@@ -93,7 +100,9 @@ services:
       - media_files:/media:ro
       - frontend_build:/frontend:ro
       - ./ssl:/etc/ssl/certs:ro
-    depends_on: [backend, frontend]
+    depends_on:
+      backend: { condition: service_healthy }
+      frontend: { condition: service_started }
     networks: [attendance_network]
 
 volumes:

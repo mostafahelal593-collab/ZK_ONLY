@@ -59,11 +59,19 @@ class EmployeeSerializer(serializers.ModelSerializer):
 class EmployeeListSerializer(serializers.ModelSerializer):
     branch_name = serializers.CharField(source="branch.name_ar", read_only=True, default=None)
     department_name = serializers.CharField(source="department.name_ar", read_only=True, default=None)
+    shift_name = serializers.SerializerMethodField()
 
     class Meta:
         model = Employee
         fields = ("id", "employee_id", "name_ar", "name_en", "device_user_id", "branch", "branch_name",
-                  "department", "department_name", "position", "employment_status", "is_active", "phone")
+                  "department", "department_name", "position", "employment_status", "is_active", "phone", "shift_name")
+
+    def get_shift_name(self, obj):
+        """اسم الوردية الأساسية (أعلى أولوية بين الأهليات النشطة). يستخدم prefetch من الـ ViewSet."""
+        elig = [e for e in obj.shift_eligibilities.all() if e.is_active and e.shift.is_active]
+        if not elig:
+            return None
+        return min(elig, key=lambda e: e.priority).shift.name_ar
 
 
 class EmployeeTransferSerializer(serializers.ModelSerializer):

@@ -5,3 +5,6 @@ logs/
 .env
 staticfiles/
 media/
+.pytest_cache/
+conftest.py
+pytest.ini
