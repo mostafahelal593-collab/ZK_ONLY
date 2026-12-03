@@ -58,6 +58,10 @@ class DeviceSyncService:
         except Exception as exc:  # noqa: BLE001
             logger.warning("تعذر جدولة تنبيه انفصال الجهاز %s: %s", self.device.name, exc)
 
+    def save_records(self, raw_logs) -> tuple:
+        """واجهة عامة لحفظ سجلات (تُستخدم أيضاً من ADMSPushView)."""
+        return self._save_logs(raw_logs)
+
     def _save_logs(self, raw_logs) -> tuple:
         new_count = dup_count = 0
         emp_map = dict(Employee.objects.filter(device_user_id__isnull=False, is_active=True)

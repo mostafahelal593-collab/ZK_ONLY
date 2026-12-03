@@ -6,7 +6,7 @@ import Header from '@/components/common/Header';
 export default function MainLayout() {
   const [open, setOpen] = useState(false);
   return (
-    <div className="min-h-screen flex">
+    <div className="min-h-screen flex bg-brand-bg">
       <Sidebar open={open} onClose={() => setOpen(false)} />
       <div className="flex-1 min-w-0 flex flex-col">
         <Header onMenu={() => setOpen(true)} />

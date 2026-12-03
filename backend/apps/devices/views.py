@@ -87,3 +87,62 @@ class DeviceConnectionLogViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [IsAuthenticated]
     queryset = DeviceConnectionLog.objects.all()
     filterset_fields = ["device", "event_type"]
+
+
+# ================== ADMS Push ==================
+import logging  # noqa: E402
+
+from django.utils import timezone as dj_tz  # noqa: E402
+from rest_framework.views import APIView  # noqa: E402
+
+from .adapters.adms_adapter import ADMSAdapter  # noqa: E402
+
+adms_logger = logging.getLogger("devices.adms")
+
+
+class ADMSPushView(APIView):
+    """
+    يستقبل بيانات الحضور المرسلة من جهاز ADMS تلقائياً.
+    التحقق: device_id في الرابط + الرقم التسلسلي (SN في query أو serial_number في الجسم أو ترويسة X-Device-Serial).
+    """
+    permission_classes = []
+    authentication_classes = []
+    throttle_classes = []
+
+    def post(self, request, device_id):
+        serial = (request.query_params.get("SN") or request.headers.get("X-Device-Serial")
+                  or (request.data.get("serial_number") if isinstance(request.data, dict) else None))
+        device = ZKDevice.objects.filter(pk=device_id, is_active=True, protocol__in=["adms", "push"]).first()
+        if not device or not serial or serial != device.serial_number:
+            adms_logger.warning("ADMS push مرفوض للجهاز %s (SN=%s)", device_id, serial)
+            return Response({"detail": "جهاز غير معروف أو رقم تسلسلي غير صحيح"}, status=403)
+
+        payload = request.data if isinstance(request.data, dict) else request.body.decode("utf-8", "ignore")
+        try:
+            records = ADMSAdapter.parse_payload(payload)
+        except (KeyError, ValueError) as e:
+            return Response({"detail": f"صيغة بيانات غير صالحة: {e}"}, status=400)
+
+        service = DeviceSyncService(device)
+        new_count, dup_count = service.save_records(records)
+        now = dj_tz.now()
+        device.is_online, device.last_online_at, device.last_sync_at = True, now, now
+        device.save(update_fields=["is_online", "last_online_at", "last_sync_at"])
+        DeviceSyncLog.objects.create(device=device, sync_start=now, sync_end=now, status=DeviceSyncLog.Status.SUCCESS,
+                                     records_fetched=len(records), records_new=new_count,
+                                     records_duplicate=dup_count, triggered_by=DeviceSyncLog.Trigger.SCHEDULED)
+
+        # تشغيل محرك الحضور async للأيام المتأثرة
+        from apps.employees.models import Employee
+        uid_map = dict(Employee.objects.filter(device_user_id__in=[r.device_user_id for r in records])
+                       .values_list("device_user_id", "id"))
+        pairs = sorted({(uid_map[r.device_user_id], dj_tz.localtime(r.timestamp).date().isoformat())
+                        for r in records if r.device_user_id in uid_map})
+        if pairs:
+            from .tasks import process_employee_days
+            try:
+                process_employee_days.delay(pairs)
+            except Exception as exc:  # noqa: BLE001  (Redis غير متاح)
+                adms_logger.warning("تعذر جدولة المعالجة، تشغيل متزامن: %s", exc)
+                process_employee_days(pairs)
+        return Response({"received": len(records), "new": new_count, "duplicate": dup_count})

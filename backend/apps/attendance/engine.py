@@ -351,11 +351,13 @@ class AttendanceProcessor:
 
         tx.violations.exclude(violation_type__in=[t for t, m in (("late", late), ("early_departure", early)) if m > 0]).filter(
             violation_type__in=["late", "early_departure", "absent"], is_excused=False).delete()
+        # لا خصم عند ثقة منخفضة (< 60%): المخالفة تُسجل للمراجعة فقط
+        confident = Decimal(str(tx.shift_match_confidence or 0)) >= ShiftMatcher.MEDIUM_CONFIDENCE
         for vtype, minutes in (("late", late), ("early_departure", early)):
             if minutes > 0:
                 AttendanceViolation.objects.update_or_create(
                     transaction=tx, violation_type=vtype,
-                    defaults={"violation_minutes": minutes, "requires_deduction": minutes > 30})
+                    defaults={"violation_minutes": minutes, "requires_deduction": confident and minutes > 30})
         if status == "absent":
             AttendanceViolation.objects.update_or_create(transaction=tx, violation_type="absent",
                                                          defaults={"requires_deduction": True})

@@ -274,3 +274,5 @@ LOGGING = {
         "celery": {"handlers": ["console", "file"], "level": "INFO", "propagate": False},
     },
 }
+PROBATION_PERIOD_DAYS = config("PROBATION_PERIOD_DAYS", default=90, cast=int)
+ANNUAL_LEAVE_DAYS = config("ANNUAL_LEAVE_DAYS", default=21, cast=int)

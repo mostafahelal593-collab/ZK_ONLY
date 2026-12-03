@@ -176,3 +176,37 @@ class Holiday(TimestampedModel):
         verbose_name = _("عطلة رسمية")
         verbose_name_plural = _("العطلات الرسمية")
         ordering = ["date"]
+
+
+class DeductionRule(models.Model):
+    """قاعدة خصم قابلة للضبط من لوحة الإدارة."""
+    class RuleType(models.TextChoices):
+        LATENESS = "LATENESS", _("تأخير")
+        ABSENCE = "ABSENCE", _("غياب")
+        EARLY_LEAVE = "EARLY_LEAVE", _("انصراف مبكر")
+
+    class DeductionType(models.TextChoices):
+        FIXED = "FIXED", _("مبلغ ثابت")
+        PERCENTAGE = "PERCENTAGE", _("نسبة من الأجر اليومي")
+        PER_MINUTE = "PER_MINUTE", _("لكل دقيقة")
+
+    name = models.CharField(_("اسم القاعدة"), max_length=100)
+    rule_type = models.CharField(_("نوع المخالفة"), max_length=20, choices=RuleType.choices, db_index=True)
+    threshold_minutes = models.IntegerField(_("الحد الأدنى بالدقائق"), default=15)
+    deduction_type = models.CharField(_("نوع الخصم"), max_length=20, choices=DeductionType.choices, default=DeductionType.FIXED)
+    deduction_value = models.DecimalField(_("قيمة الخصم"), max_digits=10, decimal_places=2)
+    grace_period_minutes = models.IntegerField(_("فترة السماح"), default=0)
+    requires_approval = models.BooleanField(_("يتطلب موافقة"), default=True)
+    is_active = models.BooleanField(_("نشط"), default=True)
+    branches = models.ManyToManyField("employees.Branch", blank=True, related_name="deduction_rules",
+                                      help_text=_("فارغ = تنطبق على كل الفروع"))
+    created_by = models.ForeignKey(U, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = _("قاعدة خصم")
+        verbose_name_plural = _("قواعد الخصم")
+        ordering = ["rule_type", "threshold_minutes"]
+
+    def __str__(self):
+        return f"{self.name} ({self.get_rule_type_display()})"

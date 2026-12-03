@@ -47,3 +47,18 @@ def process_daily_attendance(date_str: str = None):
             logger.error("خطأ في معالجة حضور %s: %s", emp.employee_id, e)
     logger.info("تمت معالجة %d/%d موظف", ok, emps.count())
     return ok
+
+
+@shared_task
+def process_employee_days(pairs: list):
+    """معالجة حضور قائمة (employee_id, 'YYYY-MM-DD') - تُستدعى بعد استقبال بيانات ADMS."""
+    from datetime import date
+    from apps.attendance.engine import AttendanceProcessor
+    from apps.employees.models import Employee
+    done = 0
+    for emp_id, d in pairs:
+        emp = Employee.objects.filter(id=emp_id).first()
+        if emp:
+            AttendanceProcessor(emp, date.fromisoformat(d)).process()
+            done += 1
+    return done

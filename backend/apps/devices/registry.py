@@ -1,13 +1,15 @@
 """سجل المحولات - يربط نوع البروتوكول بالمحول المناسب"""
+from .adapters.adms_adapter import ADMSAdapter
 from .adapters.base import BaseZKAdapter
 from .adapters.mock_adapter import MockZKAdapter
+from .adapters.push_adapter import PushAdapter
 from .adapters.tcp_adapter import TCPZKAdapter
 
 ADAPTER_REGISTRY = {
     "tcp_ip": TCPZKAdapter,
     "mock": MockZKAdapter,
-    # "adms": ADMSAdapter,  # لاحقاً
-    # "push": PushAdapter,  # لاحقاً
+    "adms": ADMSAdapter,
+    "push": PushAdapter,
 }
 
 

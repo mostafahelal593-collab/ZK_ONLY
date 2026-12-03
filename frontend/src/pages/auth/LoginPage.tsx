@@ -3,7 +3,8 @@ import { useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
-import { HeartPulse, Lock, User } from 'lucide-react';
+import { Lock, User } from 'lucide-react';
+import BrandLogo from '@/components/common/BrandLogo';
 import { useLoginMutation } from '@/store/api';
 import { setCredentials } from '@/store/authSlice';
 import { apiError } from '@/utils/formatters';
@@ -29,8 +30,9 @@ export default function LoginPage() {
   return (
     <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl p-8">
       <div className="text-center mb-8">
-        <div className="inline-flex p-4 rounded-2xl bg-brand-gradient text-white mb-3"><HeartPulse size={36} /></div>
-        <h1 className="text-2xl font-extrabold text-brand-900">{t('app.title')}</h1>
+        <div className="flex justify-center mb-4"><BrandLogo size="lg" /></div>
+        <div className="h-1 w-16 mx-auto rounded-full bg-accent mb-4" />
+        <h1 className="text-2xl font-extrabold text-primary">{t('app.title')}</h1>
         <p className="text-slate-500">{t('app.subtitle')}</p>
       </div>
       <form onSubmit={onSubmit} className="space-y-4">
@@ -54,6 +56,7 @@ export default function LoginPage() {
           {isLoading ? t('common.loading') : t('auth.login')}
         </button>
       </form>
+      <p className="text-center text-xs text-slate-400 mt-6">TARABUT TECH — IT Solutions &amp; System Integration</p>
     </div>
   );
 }

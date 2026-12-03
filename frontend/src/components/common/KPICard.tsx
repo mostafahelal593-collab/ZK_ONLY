@@ -3,7 +3,7 @@ import clsx from 'clsx';
 
 interface Props { title: string; value: number | string; icon: LucideIcon; color?: string; hint?: string }
 
-export default function KPICard({ title, value, icon: Icon, color = 'from-indigo-500 to-violet-600', hint }: Props) {
+export default function KPICard({ title, value, icon: Icon, color = 'from-primary to-primary-light', hint }: Props) {
   return (
     <div className="card flex items-center gap-4">
       <div className={clsx('p-3 rounded-xl text-white bg-gradient-to-br', color)}><Icon size={24} /></div>

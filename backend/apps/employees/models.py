@@ -114,6 +114,29 @@ class Employee(BaseModel):
     def __str__(self):
         return f"{self.employee_id} - {self.name_ar}"
 
+    # ===== فترة الاختبار / الأهلية =====
+    @property
+    def probation_end_date(self):
+        """نهاية فترة الاختبار = تاريخ التعيين + PROBATION_PERIOD_DAYS (افتراضي 90 يوماً)."""
+        if not self.joining_date:
+            return None
+        from datetime import timedelta
+        days = getattr(settings, "PROBATION_PERIOD_DAYS", 90)
+        return self.joining_date + timedelta(days=days)
+
+    def is_on_probation(self, on_date=None):
+        from django.utils import timezone
+        end = self.probation_end_date
+        on_date = on_date or timezone.localdate()
+        return bool(end and self.joining_date <= on_date < end)
+
+    def is_eligible(self, on_date=None):
+        """مؤهل للمزايا (الإجازات السنوية وغيرها) بعد انتهاء فترة الاختبار وطالما الموظف نشط."""
+        from django.utils import timezone
+        on_date = on_date or timezone.localdate()
+        end = self.probation_end_date
+        return bool(self.is_active and self.employment_status == self.Status.ACTIVE and end and on_date >= end)
+
     def save(self, *args, **kwargs):
         if not self.employee_id:
             from apps.core.utils import generate_employee_id
