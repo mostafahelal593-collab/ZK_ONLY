@@ -30,20 +30,27 @@ docker compose version
 sudo mkdir -p /opt/attendance && sudo chown $USER /opt/attendance
 git clone https://github.com/mostafahelal593-collab/ZK_ONLY.git /opt/attendance
 cd /opt/attendance
-cp .env.example .env
-nano .env
+# يُنشئ .env من .env.production.example ويولّد SECRET_KEY وDB_PASSWORD تلقائياً (صلاحيات 600)
+./scripts/generate_env.sh attendance.example.com
+nano .env   # عبّئ WHATSAPP_API_TOKEN و WHATSAPP_PHONE_NUMBER_ID (القسم 10)
 ```
-القيم الأساسية التي يجب تغييرها:
+القالب `.env.production.example` يشرح كل متغير بالعربية. أهمها:
 | المتغير | الوصف |
 |---|---|
-| `SECRET_KEY` | مفتاح عشوائي طويل: `python3 -c "import secrets;print(secrets.token_urlsafe(50))"` |
-| `DEBUG` | `False` |
-| `DJANGO_SETTINGS_MODULE` | `config.settings.production` |
-| `ALLOWED_HOSTS` | اسم النطاق، مثلاً `attendance.example.com` |
-| `POSTGRES_PASSWORD` / `DATABASE_URL` | كلمة مرور قوية لقاعدة البيانات |
-| `CORS_ALLOWED_ORIGINS` | `https://attendance.example.com` |
+| `SECRET_KEY` / `DB_PASSWORD` | تُولَّد تلقائياً بالسكريبت |
+| `ALLOWED_HOSTS` / `CSRF_TRUSTED_ORIGINS` / `CORS_ALLOWED_ORIGINS` | تُضبط على النطاق تلقائياً |
+| `SECURE_SSL_REDIRECT` / `SECURE_HSTS_SECONDS` | اتركها `False` / `0` حتى تركيب SSL (القسم 7) ثم `True` / `31536000` |
 | `TIME_ZONE` | `Africa/Cairo` |
 | `WHATSAPP_*` | راجع القسم 10 |
+| `ZK_DEFAULT_PORT` / `ZK_DEFAULT_TIMEOUT` | افتراضيات أجهزة ZKTeco (الأجهزة نفسها تُضاف من الواجهة) |
+
+بعد الإطلاق (القسم 4) افحص الجاهزية:
+```bash
+docker compose exec backend python manage.py verify_integrations
+# اختبار إرسال فعلي لقالب hello_world إلى رقمك:
+docker compose exec backend python manage.py verify_integrations --whatsapp-test-to 01xxxxxxxxx
+```
+الأمر يفحص: قوة SECRET_KEY، DEBUG، النطاق، HTTPS، PostgreSQL، Redis، صلاحية توكن WhatsApp (قراءة فقط)، والاتصال بكل جهاز ZKTeco مُضاف. ينتهي برمز خروج 1 إذا وُجد أي فشل.
 
 ## 4. الإطلاق
 ```bash
