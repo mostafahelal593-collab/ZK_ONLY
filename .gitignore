@@ -50,3 +50,10 @@ Thumbs.db
 
 # ===== Platform =====
 .abacus.donotdelete
+
+# Windows native install (setup.ps1)
+/python/
+/data/
+.env.windows
+python_embed.zip
+get-pip.py

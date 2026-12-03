@@ -1,0 +1,24 @@
+# TARABUT TECH attendance system - Windows (no Docker / Redis / PostgreSQL / Nginx)
+# Versions pinned to the set tested on Python 3.11 with the test suite.
+Django==5.0.14
+djangorestframework==3.17.2
+djangorestframework-simplejwt==5.5.1
+django-cors-headers==4.9.0
+django-filter==25.1
+drf-spectacular==0.30.0
+dj-database-url==3.1.2
+python-decouple==3.8
+whitenoise==6.12.0
+# celery is imported by the code (tasks run eagerly on Windows; no broker needed)
+celery==5.7.0
+Pillow==13.0.0
+openpyxl==3.1.5
+reportlab==5.1.0
+requests==2.34.2
+pyzk==0.9
+arabic-reshaper==3.1.0
+python-bidi==0.6.12
+# Windows web server (replaces gunicorn + nginx)
+waitress==3.0.2
+# Pure-Python .mdb reader (replaces mdbtools on Windows)
+access-parser==0.0.6

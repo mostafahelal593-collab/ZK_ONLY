@@ -1,5 +1,9 @@
 import logging
 import os
+import threading
+
+from django.conf import settings
+from django.db import connection
 
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
@@ -15,6 +19,15 @@ from .serializers import ImportJobSerializer, StartSerializer, UploadSerializer
 from .services import _audit, run_import, run_preview
 
 logger = logging.getLogger("apps.zk_import")
+
+
+def _run_import_thread(job_id: int) -> None:
+    try:
+        run_import(job_id)
+    except Exception:  # noqa: BLE001  (run_import يسجل الخطأ في المهمة نفسها)
+        logger.exception("فشل الاستيراد في الخيط الخلفي للمهمة %s", job_id)
+    finally:
+        connection.close()
 
 
 class CanImportZK(RolePermission):
@@ -74,6 +87,11 @@ class ImportJobViewSet(viewsets.ReadOnlyModelViewSet):
         job.status, job.progress, job.current_step = ImportJob.Status.RUNNING, 0, "في قائمة الانتظار"
         job.save(update_fields=["options", "status", "progress", "current_step", "updated_at"])
         sync = str(request.query_params.get("sync", "")).lower() == "true"
+        if not sync and getattr(settings, "ZK_IMPORT_RUN_IN_THREAD", False):
+            # ويندوز (بدون Celery/Redis): الاستيراد في خيط خلفي والواجهة تتابع التقدم عبر status
+            threading.Thread(target=_run_import_thread, args=(job.pk,), daemon=True,
+                             name=f"zk-import-{job.pk}").start()
+            return Response(ImportJobSerializer(job).data, status=202)
         if not sync:
             try:
                 from .tasks import run_zk_import
