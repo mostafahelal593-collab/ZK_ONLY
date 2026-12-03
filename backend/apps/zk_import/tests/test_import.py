@@ -247,3 +247,25 @@ def test_add_device_by_ip_only_and_pull_users(auth_client):
 
 def test_unknown_device_constant():
     assert importer.UNKNOWN_DEVICE_SERIAL == "ZK-IMPORT-UNKNOWN"
+
+
+@pytest.mark.django_db
+def test_api_status_and_get_preview(auth_client, fake_mdb, settings, tmp_path):
+    settings.MEDIA_ROOT = tmp_path
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("att2000.mdb", b"fake")
+    buf.seek(0)
+    buf.name = "att2000.zip"
+    job_id = auth_client.post("/api/zk-import/jobs/upload/", {"file": buf}, format="multipart").data["id"]
+    r = auth_client.get(f"/api/zk-import/jobs/{job_id}/preview/")
+    assert r.status_code == 200 and r.data["preview"]["summary"]["logs"] == 5
+    r = auth_client.get(f"/api/zk-import/jobs/{job_id}/status/")
+    assert r.status_code == 200 and r.data["status"] == "ready" and r.data["progress"] == 0
+
+
+@pytest.mark.django_db
+def test_device_pull_logs(auth_client):
+    dev = ZKDevice.objects.create(name="M", serial_number="SN-PL", protocol="mock")
+    r = auth_client.post(f"/api/devices/{dev.pk}/pull_logs/", {"full": "true"}, format="json")
+    assert r.status_code == 200 and r.data["status"] == "success" and r.data["records_fetched"] == 16

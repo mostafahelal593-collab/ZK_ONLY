@@ -1,11 +1,11 @@
 import { NavLink } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
-import { LayoutDashboard, Users, CalendarCheck, ClipboardCheck, Clock, Fingerprint, BarChart3, LogOut, X } from 'lucide-react';
+import { LayoutDashboard, Users, CalendarCheck, ClipboardCheck, Clock, Fingerprint, BarChart3, LogOut, X, DatabaseZap } from 'lucide-react';
 import BrandLogo from './BrandLogo';
 import { useAuth } from '@/hooks/useAuth';
 
-const links = [
+const links: { to: string; key: string; icon: typeof Users; roles?: string[] }[] = [
   { to: '/', key: 'dashboard', icon: LayoutDashboard },
   { to: '/employees', key: 'employees', icon: Users },
   { to: '/attendance', key: 'attendance', icon: CalendarCheck },
@@ -13,11 +13,13 @@ const links = [
   { to: '/shifts', key: 'shifts', icon: Clock },
   { to: '/devices', key: 'devices', icon: Fingerprint },
   { to: '/reports', key: 'reports', icon: BarChart3 },
+  { to: '/zk-import', key: 'zkImport', icon: DatabaseZap, roles: ['super_admin', 'hr_manager', 'it_admin'] },
 ];
 
 export default function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useTranslation();
-  const { logout } = useAuth();
+  const { logout, user } = useAuth();
+  const visible = links.filter((l) => !l.roles || user?.is_superuser || l.roles.includes(user?.role || ''));
   return (
     <>
       {open && <div className="fixed inset-0 bg-black/40 z-30 lg:hidden" onClick={onClose} />}
@@ -36,7 +38,7 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
           <button className="lg:hidden" onClick={onClose} aria-label="close"><X size={20} /></button>
         </div>
         <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
-          {links.map(({ to, key, icon: Icon }) => (
+          {visible.map(({ to, key, icon: Icon }) => (
             <NavLink
               key={to} to={to} end={to === '/'} onClick={onClose}
               className={({ isActive }) => clsx(

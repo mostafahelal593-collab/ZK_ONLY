@@ -128,7 +128,9 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024
 ZK_IMPORT_MAX_UPLOAD_SIZE = config("ZK_IMPORT_MAX_UPLOAD_SIZE", default=1024 * 1024 * 1024, cast=int)
 ZK_IMPORT_LOG_BATCH_SIZE = config("ZK_IMPORT_LOG_BATCH_SIZE", default=5000, cast=int)
 FILE_UPLOAD_PERMISSIONS = 0o644
-FILE_UPLOAD_TEMP_DIR = config("FILE_UPLOAD_TEMP_DIR", default=None)
+# الملفات الكبيرة تُكتب مؤقتاً على القرص (وليس في الذاكرة ولا في /tmp الصغير)
+FILE_UPLOAD_TEMP_DIR = config("FILE_UPLOAD_TEMP_DIR", default=str(BASE_DIR / "media" / "tmp_uploads"))
+Path(FILE_UPLOAD_TEMP_DIR).mkdir(parents=True, exist_ok=True)
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},

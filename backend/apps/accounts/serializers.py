@@ -12,8 +12,8 @@ class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = CustomUser
         fields = ["id", "username", "email", "first_name", "last_name", "role", "role_display", "branch",
-                  "department", "phone", "is_active", "preferred_language", "last_login", "last_login_ip", "password"]
-        read_only_fields = ["last_login", "last_login_ip"]
+                  "department", "phone", "is_active", "preferred_language", "last_login", "last_login_ip", "password", "is_superuser"]
+        read_only_fields = ["last_login", "last_login_ip", "is_superuser"]
 
     def create(self, validated_data):
         password = validated_data.pop("password", None)

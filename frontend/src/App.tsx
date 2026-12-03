@@ -13,6 +13,7 @@ import ReviewQueuePage from './pages/attendance/ReviewQueuePage';
 import ShiftsPage from './pages/shifts/ShiftsPage';
 import DevicesPage from './pages/devices/DevicesPage';
 import ReportsPage from './pages/reports/ReportsPage';
+import ZkImportPage from './pages/zk-import/ZkImportPage';
 
 function Protected({ children }: { children: JSX.Element }) {
   const { isAuthenticated } = useAuth();
@@ -37,6 +38,7 @@ export default function App() {
         <Route path="/shifts" element={<ShiftsPage />} />
         <Route path="/devices" element={<DevicesPage />} />
         <Route path="/reports" element={<ReportsPage />} />
+        <Route path="/zk-import" element={<ZkImportPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

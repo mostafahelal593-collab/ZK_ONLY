@@ -39,7 +39,7 @@ const list = (url: string, extra: Params = {}) => (p?: Params | void) => ({ url,
 export const api = createApi({
   reducerPath: 'api',
   baseQuery,
-  tagTypes: ['Employee', 'Attendance', 'Shift', 'Device', 'Org'],
+  tagTypes: ['Employee', 'Attendance', 'Shift', 'Device', 'Org', 'ZkImport'],
   endpoints: (b) => ({
     login: b.mutation<{ access: string; refresh: string; user?: Any }, { username: string; password: string }>({
       query: (body) => ({ url: '/auth/login/', method: 'POST', body }),
@@ -85,6 +85,15 @@ export const api = createApi({
     testDevice: b.mutation<Any, number>({ query: (id) => ({ url: `/devices/${id}/test_connection/`, method: 'POST' }), invalidatesTags: ['Device'] }),
     syncAll: b.mutation<Any, void>({ query: () => ({ url: '/devices/sync_all/', method: 'POST' }), invalidatesTags: ['Device'] }),
     syncLogs: b.query<Paginated<Any>, Params | void>({ query: list('/devices/sync-logs/'), providesTags: ['Device'] }),
+    saveDevice: b.mutation<Any, { id?: number; body: Any }>({
+      query: ({ id, body }) => ({ url: id ? `/devices/${id}/` : '/devices/', method: id ? 'PATCH' : 'POST', body }), invalidatesTags: ['Device'],
+    }),
+    pullLogs: b.mutation<Any, { id: number; full?: boolean }>({
+      query: ({ id, full }) => ({ url: `/devices/${id}/pull_logs/`, method: 'POST', body: { full: full ? 'true' : 'false' } }), invalidatesTags: ['Device'],
+    }),
+    pullUsers: b.mutation<Any, number>({
+      query: (id) => ({ url: `/devices/${id}/pull_users/`, method: 'POST', body: {} }), invalidatesTags: ['Device', 'Employee'],
+    }),
   }),
 });
 
@@ -94,4 +103,5 @@ export const {
   useEmployeeActionMutation, useTransactionsQuery, useReviewQueueQuery, useReviewMutation,
   useProcessAttendanceMutation, useDailySummariesQuery, useShiftsQuery, useSaveShiftMutation, useDeleteShiftMutation,
   useDevicesQuery, useSyncDeviceMutation, useTestDeviceMutation, useSyncAllMutation, useSyncLogsQuery,
+  useSaveDeviceMutation, usePullLogsMutation, usePullUsersMutation,
 } = api;

@@ -67,6 +67,14 @@ class ZKDeviceViewSet(viewsets.ModelViewSet):
                          "detail": "الاتصال ناجح" if ok else "فشل الاتصال بالجهاز"})
 
     @action(detail=True, methods=["post"], permission_classes=[IsAuthenticated, ITOrHR])
+    def pull_logs(self, request, pk=None):
+        """سحب السجلات الآن من الجهاز (full=true لسحب كل السجلات المخزنة على الجهاز)."""
+        device = self.get_object()
+        full = str(request.data.get("full", "")).lower() == "true"
+        log = DeviceSyncService(device).sync(triggered_by="manual", full=full)
+        return Response(DeviceSyncLogSerializer(log).data, status=200 if log.status == "success" else 502)
+
+    @action(detail=True, methods=["post"], permission_classes=[IsAuthenticated, ITOrHR])
     def pull_users(self, request, pk=None):
         """سحب المستخدمين المسجلين على الجهاز وإنشاء الموظفين غير الموجودين."""
         device = self.get_object()

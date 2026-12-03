@@ -41,10 +41,23 @@ class ImportJobViewSet(viewsets.ReadOnlyModelViewSet):
             run_preview(job)
         return Response(ImportJobSerializer(job).data, status=status.HTTP_201_CREATED)
 
-    @action(detail=True, methods=["post"])
+    @action(detail=True, methods=["get", "post"])
     def preview(self, request, pk=None):
-        job = run_preview(self.get_object())
+        """GET: يعيد المعاينة المحفوظة (ويُنشئها إن لم توجد). POST: يعيد قراءة الملف."""
+        job = self.get_object()
+        if request.method == "POST" or not job.preview:
+            job = run_preview(job)
         return Response(ImportJobSerializer(job).data)
+
+    @action(detail=True, methods=["get"], url_path="status")
+    def job_status(self, request, pk=None):
+        """حالة مختصرة لاستطلاع التقدم كل ثانيتين."""
+        job = self.get_object()
+        return Response({"id": job.pk, "status": job.status, "status_display": job.get_status_display(),
+                         "progress": job.progress, "current_step": job.current_step, "counters": job.counters,
+                         "errors": job.errors[:50], "error_count": len(job.errors),
+                         "started_at": job.started_at, "finished_at": job.finished_at,
+                         "duration_seconds": job.duration_seconds})
 
     @action(detail=True, methods=["post"])
     def start(self, request, pk=None):

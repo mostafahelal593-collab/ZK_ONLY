@@ -1,6 +1,6 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 
-export interface User { id?: number; username: string; first_name?: string; last_name?: string; role?: string }
+export interface User { id?: number; username: string; first_name?: string; last_name?: string; role?: string; is_superuser?: boolean }
 interface AuthState { access: string | null; refresh: string | null; user: User | null }
 
 const initialState: AuthState = {

@@ -1,6 +1,6 @@
 {
   "app": { "title": "نظام الحضور الذكي", "subtitle": "المركز الطبي" },
-  "nav": { "dashboard": "لوحة التحكم", "employees": "الموظفون", "attendance": "الحضور", "review": "المراجعة", "shifts": "الورديات", "devices": "الأجهزة", "reports": "التقارير", "logout": "تسجيل الخروج" },
+  "nav": { "zkImport": "استيراد بصمة ZK", "dashboard": "لوحة التحكم", "employees": "الموظفون", "attendance": "الحضور", "review": "المراجعة", "shifts": "الورديات", "devices": "الأجهزة", "reports": "التقارير", "logout": "تسجيل الخروج" },
   "auth": { "login": "تسجيل الدخول", "username": "اسم المستخدم", "password": "كلمة المرور", "welcome": "مرحباً بك", "invalid": "بيانات الدخول غير صحيحة" },
   "kpi": { "total": "إجمالي الموظفين", "present": "الحاضرون", "late": "المتأخرون", "absent": "الغائبون", "missing": "بصمة خروج مفقودة", "devices": "أجهزة متصلة" },
   "status": { "present": "حاضر", "late": "متأخر", "absent": "غائب", "early_departure": "انصراف مبكر", "missing_checkout": "خروج مفقود", "missing_checkin": "دخول مفقود", "on_leave": "إجازة", "holiday": "عطلة", "weekend": "نهاية أسبوع", "active": "نشط", "inactive": "موقوف", "online": "متصل", "offline": "غير متصل" },

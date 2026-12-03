@@ -61,6 +61,7 @@ docker compose exec backend python manage.py verify_integrations
   - ثقة **< 60%**: لا يُطبَّق أي خصم تلقائي.
   - السجلات الخام للبصمات (`AttendanceRawLog`) **لا تُحذف أبداً**.
 - **تكامل أجهزة ZKTeco:** معمارية محوّلات تدعم `tcp_ip` و`adms` و`push`، بالإضافة إلى محوّل `mock` للتجربة بدون جهاز حقيقي.
+- **استيراد قاعدة بيانات بصمة ZK (`apps/zk_import`):** رفع ملف `att2000.mdb` (أو مضغوط ZIP/RAR حتى 1GB) من برنامج ZKTime/Att2000 القديم مع معاينة الأعداد قبل البدء، ثم استيراد الأقسام (بالتسلسل الهرمي) والموظفين والقوالب والأجهزة وسجلات الحضور الخام في الخلفية عبر Celery مع شريط تقدم. الاستيراد **آمن للتكرار** (تم التحقق على ملف حقيقي: 945 موظفاً و390,493 سجلاً، والتشغيل الثاني أنشأ 0). متاح أيضاً عبر الأمر `python manage.py import_zk_mdb`. كما يمكن إضافة جهاز بعنوان IP فقط وسحب سجلاته ومستخدميه فوراً.
 - **التقارير والتصدير:** 13 تقريراً (الحضور اليومي، الملخص الشهري، الغياب، التأخيرات، الإضافي، الخصومات، مقارنة الفروع والأقسام، الإجازات، الالتزام بالورديات، مزامنة الأجهزة، المراجعات اليدوية) مع تصدير **Excel** و**PDF**.
 - **إشعارات WhatsApp الرسمية:** تنبيهات التأخير والغياب والخروج المفقود، وتقرير الغياب اليومي، وتنبيه انقطاع الأجهزة عبر Meta Cloud API.
 - **الصلاحيات والتدقيق:** 7 أدوار (`super_admin`، `hr_manager`، `hr_employee`، `branch_manager`، `department_manager`، `it_admin`، `viewer`) مع سجل مراجعة شامل (`AuditLog`).
@@ -114,7 +115,7 @@ pip install -r requirements/development.txt
 DJANGO_SETTINGS_MODULE=config.settings.development python manage.py migrate
 DJANGO_SETTINGS_MODULE=config.settings.development python manage.py runserver 8000
 
-# تشغيل الاختبارات (44 اختباراً)
+# تشغيل الاختبارات (61 اختباراً)
 pytest
 
 # الواجهة الأمامية
