@@ -1,0 +1,13 @@
+{
+  "app": { "title": "Smart Attendance System", "subtitle": "Medical Center" },
+  "nav": { "dashboard": "Dashboard", "employees": "Employees", "attendance": "Attendance", "review": "Review", "shifts": "Shifts", "devices": "Devices", "reports": "Reports", "logout": "Logout" },
+  "auth": { "login": "Sign in", "username": "Username", "password": "Password", "welcome": "Welcome", "invalid": "Invalid credentials" },
+  "kpi": { "total": "Total Employees", "present": "Present", "late": "Late", "absent": "Absent", "missing": "Missing Checkout", "devices": "Online Devices" },
+  "status": { "present": "Present", "late": "Late", "absent": "Absent", "early_departure": "Early Departure", "missing_checkout": "Missing Out", "missing_checkin": "Missing In", "on_leave": "On Leave", "holiday": "Holiday", "weekend": "Weekend", "active": "Active", "inactive": "Inactive", "online": "Online", "offline": "Offline" },
+  "common": { "search": "Search...", "save": "Save", "cancel": "Cancel", "add": "Add", "edit": "Edit", "actions": "Actions", "loading": "Loading...", "noData": "No data", "date": "Date", "from": "From", "to": "To", "branch": "Branch", "department": "Department", "all": "All", "prev": "Prev", "next": "Next", "page": "Page", "refresh": "Refresh", "language": "العربية", "saved": "Saved", "error": "Error" },
+  "emp": { "id": "ID", "name": "Name", "shift": "Shift", "status": "Status", "phone": "Phone", "position": "Position", "activate": "Activate", "deactivate": "Deactivate", "transfer": "Transfer", "new": "New Employee", "details": "Employee Details" },
+  "att": { "employee": "Employee", "shift": "Matched Shift", "in": "In", "out": "Out", "confidence": "Confidence", "explain": "Explain", "recent": "Recent Transactions", "byShift": "Attendance by Shift", "byBranch": "Attendance by Branch", "process": "Run Engine", "daily": "Daily", "weekly": "Weekly" },
+  "review": { "title": "Manual Review Queue", "accept": "Accept Suggested Shift", "assign": "Assign Different Shift", "justify": "Justify", "notes": "Notes / Justification", "lowConfidence": "Confidence below 60%" },
+  "dev": { "name": "Device", "ip": "Address", "lastSync": "Last Sync", "records": "Records", "sync": "Sync", "syncAll": "Sync All", "test": "Test", "errors": "Error Log", "simulated": "Simulated" },
+  "rep": { "title": "Reports", "summary": "Attendance Summary", "export": "Export CSV" }
+}
