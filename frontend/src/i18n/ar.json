@@ -1,0 +1,13 @@
+{
+  "app": { "title": "نظام الحضور الذكي", "subtitle": "المركز الطبي" },
+  "nav": { "dashboard": "لوحة التحكم", "employees": "الموظفون", "attendance": "الحضور", "review": "المراجعة", "shifts": "الورديات", "devices": "الأجهزة", "reports": "التقارير", "logout": "تسجيل الخروج" },
+  "auth": { "login": "تسجيل الدخول", "username": "اسم المستخدم", "password": "كلمة المرور", "welcome": "مرحباً بك", "invalid": "بيانات الدخول غير صحيحة" },
+  "kpi": { "total": "إجمالي الموظفين", "present": "الحاضرون", "late": "المتأخرون", "absent": "الغائبون", "missing": "بصمة خروج مفقودة", "devices": "أجهزة متصلة" },
+  "status": { "present": "حاضر", "late": "متأخر", "absent": "غائب", "early_departure": "انصراف مبكر", "missing_checkout": "خروج مفقود", "missing_checkin": "دخول مفقود", "on_leave": "إجازة", "holiday": "عطلة", "weekend": "نهاية أسبوع", "active": "نشط", "inactive": "موقوف", "online": "متصل", "offline": "غير متصل" },
+  "common": { "search": "بحث...", "save": "حفظ", "cancel": "إلغاء", "add": "إضافة", "edit": "تعديل", "actions": "إجراءات", "loading": "جاري التحميل...", "noData": "لا توجد بيانات", "date": "التاريخ", "from": "من", "to": "إلى", "branch": "الفرع", "department": "القسم", "all": "الكل", "prev": "السابق", "next": "التالي", "page": "صفحة", "refresh": "تحديث", "language": "English", "saved": "تم الحفظ بنجاح", "error": "حدث خطأ" },
+  "emp": { "id": "الرقم", "name": "الاسم", "shift": "الوردية", "status": "الحالة", "phone": "الجوال", "position": "المسمى", "activate": "تفعيل", "deactivate": "إيقاف", "transfer": "نقل", "new": "موظف جديد", "details": "بيانات الموظف" },
+  "att": { "employee": "الموظف", "shift": "الوردية المحددة", "in": "الدخول", "out": "الخروج", "confidence": "درجة الثقة", "explain": "شرح القرار", "recent": "آخر معاملات الحضور", "byShift": "توزيع الحضور حسب الوردية", "byBranch": "الحضور حسب الفرع", "process": "تشغيل المحرك", "daily": "يومي", "weekly": "أسبوعي" },
+  "review": { "title": "قائمة المراجعة اليدوية", "accept": "قبول الوردية المقترحة", "assign": "تعيين وردية مختلفة", "justify": "تبرير", "notes": "ملاحظات / التبرير", "lowConfidence": "الثقة أقل من 60%" },
+  "dev": { "name": "الجهاز", "ip": "العنوان", "lastSync": "آخر مزامنة", "records": "عدد السجلات", "sync": "مزامنة", "syncAll": "مزامنة الكل", "test": "اختبار الاتصال", "errors": "سجل الأخطاء", "simulated": "محاكاة" },
+  "rep": { "title": "التقارير", "summary": "ملخص الحضور", "export": "تصدير CSV" }
+}
