@@ -73,3 +73,25 @@ class DeviceConnectionLog(models.Model):
         verbose_name = _("سجل اتصال")
         verbose_name_plural = _("سجلات الاتصال")
         ordering = ["-timestamp"]
+
+
+class FingerprintTemplate(models.Model):
+    """قالب بصمة إصبع (كما هو من قاعدة بيانات ZK أو الجهاز، مخزن base64 دون تعديل)."""
+    employee = models.ForeignKey("employees.Employee", on_delete=models.CASCADE, related_name="fingerprint_templates")
+    finger_index = models.PositiveSmallIntegerField(_("رقم الإصبع"))
+    template = models.TextField(_("القالب (base64)"))
+    version = models.CharField(_("إصدار الخوارزمية"), max_length=20, blank=True)
+    source = models.CharField(_("المصدر"), max_length=30, default="zk_mdb")
+    flag = models.SmallIntegerField(default=1)
+    size_bytes = models.PositiveIntegerField(default=0)
+    extra = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = _("قالب بصمة")
+        verbose_name_plural = _("قوالب البصمات")
+        constraints = [models.UniqueConstraint(fields=["employee", "finger_index"], name="uniq_fp_employee_finger")]
+
+    def __str__(self):
+        return f"{self.employee_id} / {self.finger_index}"

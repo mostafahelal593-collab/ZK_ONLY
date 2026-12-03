@@ -15,6 +15,15 @@ class RawAttendanceRecord:
 
 
 @dataclass
+class DeviceUser:
+    """مستخدم مسجل على الجهاز"""
+    device_user_id: int
+    name: str
+    privilege: int = 0
+    card: str = ""
+
+
+@dataclass
 class DeviceInfo:
     serial_number: str
     platform: str
@@ -55,6 +64,10 @@ class BaseZKAdapter(ABC):
 
     @abstractmethod
     def test_connection(self) -> bool: ...
+
+    def get_users(self) -> List[DeviceUser]:
+        """قائمة المستخدمين المسجلين على الجهاز (تُعاد قائمة فارغة إن لم يدعمها المحول)."""
+        return []
 
     def clear_logs(self) -> bool:
         return False

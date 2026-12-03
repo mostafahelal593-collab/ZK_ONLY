@@ -20,13 +20,13 @@ class DeviceSyncService:
         self.device = device
         self.batch_id = str(uuid.uuid4())[:8]
 
-    def sync(self, triggered_by: str = "scheduled") -> DeviceSyncLog:
+    def sync(self, triggered_by: str = "scheduled", full: bool = False) -> DeviceSyncLog:
         sync_log = DeviceSyncLog.objects.create(device=self.device, sync_start=timezone.now(),
                                                 status=DeviceSyncLog.Status.PARTIAL, triggered_by=triggered_by)
         try:
             adapter = get_adapter(self.device)
             with adapter:
-                logs = adapter.get_attendance_logs(start_date=self.device.last_sync_at)
+                logs = adapter.get_attendance_logs(start_date=None if full else self.device.last_sync_at)
                 new_count, dup_count = self._save_logs(logs)
             now = timezone.now()
             self.device.is_online, self.device.last_online_at, self.device.last_sync_at = True, now, now
@@ -58,6 +58,29 @@ class DeviceSyncService:
         except Exception as exc:  # noqa: BLE001
             logger.warning("تعذر جدولة تنبيه انفصال الجهاز %s: %s", self.device.name, exc)
 
+    def pull_users(self, create_missing: bool = True) -> dict:
+        """سحب المستخدمين من الجهاز وربطهم/إنشاؤهم كموظفين حسب رقم المستخدم على الجهاز."""
+        adapter = get_adapter(self.device)
+        with adapter:
+            users = adapter.get_users()
+        existing = set(Employee.all_objects.filter(device_user_id__in=[u.device_user_id for u in users])
+                       .values_list("device_user_id", flat=True))
+        created = 0
+        if create_missing:
+            for u in users:
+                if u.device_user_id in existing:
+                    continue
+                Employee.objects.create(name_ar=u.name or f"موظف {u.device_user_id}", name_en=u.name,
+                                        device_user_id=u.device_user_id, branch=self.device.branch,
+                                        card_number=(u.card or "")[:50] if u.card not in ("0", 0) else "")
+                existing.add(u.device_user_id)
+                created += 1
+        DeviceConnectionLog.objects.create(device=self.device, event_type="pull_users",
+                                           details={"users": len(users), "created": created,
+                                                    "simulation": adapter.IS_SIMULATION})
+        return {"users_on_device": len(users), "employees_created": created,
+                "already_linked": len(users) - created, "is_simulation": adapter.IS_SIMULATION}
+
     def save_records(self, raw_logs) -> tuple:
         """واجهة عامة لحفظ سجلات (تُستخدم أيضاً من ADMSPushView)."""
         return self._save_logs(raw_logs)
@@ -66,14 +89,21 @@ class DeviceSyncService:
         new_count = dup_count = 0
         emp_map = dict(Employee.objects.filter(device_user_id__isnull=False, is_active=True)
                        .values_list("device_user_id", "id"))
-        for raw in raw_logs:
-            ts = raw.timestamp if timezone.is_aware(raw.timestamp) else timezone.make_aware(raw.timestamp)
-            if AttendanceRawLog.objects.filter(device=self.device, device_user_id=raw.device_user_id, timestamp=ts).exists():
+        prepared = [(raw, raw.timestamp if timezone.is_aware(raw.timestamp) else timezone.make_aware(raw.timestamp))
+                    for raw in raw_logs]
+        existing = set()
+        if prepared:  # تحميل الموجود مسبقاً دفعة واحدة بدلاً من استعلام لكل سجل (مهم بعد استيراد قاعدة بيانات ZK)
+            min_ts = min(ts for _, ts in prepared)
+            existing = set(AttendanceRawLog.objects.filter(device=self.device, timestamp__gte=min_ts)
+                           .values_list("device_user_id", "timestamp"))
+        for raw, ts in prepared:
+            if (raw.device_user_id, ts) in existing:
                 dup_count += 1  # السجل موجود مسبقاً - لا يُكرّر (السجلات الخام لا تُعدّل)
                 continue
             AttendanceRawLog.objects.create(
                 device=self.device, employee_id=emp_map.get(raw.device_user_id), device_user_id=raw.device_user_id,
                 timestamp=ts, punch_type=PUNCH_MAP.get(raw.punch_type, "unknown"), is_duplicate=False,
                 raw_data=raw.raw_data, sync_batch_id=self.batch_id)
+            existing.add((raw.device_user_id, ts))
             new_count += 1
         return new_count, dup_count

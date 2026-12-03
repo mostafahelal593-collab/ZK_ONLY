@@ -6,7 +6,7 @@ from typing import List, Optional
 
 from django.utils import timezone
 
-from .base import BaseZKAdapter, DeviceInfo, RawAttendanceRecord
+from .base import BaseZKAdapter, DeviceInfo, DeviceUser, RawAttendanceRecord
 
 logger = logging.getLogger("devices.mock_adapter")
 
@@ -37,6 +37,10 @@ class MockZKAdapter(BaseZKAdapter):
                 records.append(RawAttendanceRecord(device_user_id=uid, timestamp=ts, punch_type=p,
                                                    raw_data={"source": "MOCK", "user_id": uid}))
         return records
+
+    def get_users(self) -> List[DeviceUser]:
+        logger.warning("⚠️ MOCK: إرجاع مستخدمين اصطناعيين")
+        return [DeviceUser(device_user_id=u, name=f"MOCK User {u}") for u in self.MOCK_USERS]
 
     def get_device_info(self) -> DeviceInfo:
         return DeviceInfo("MOCK-001", "Mock Platform", "0.0.1-mock", "00:00:00:00:00:00",

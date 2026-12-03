@@ -84,6 +84,10 @@ class Employee(BaseModel):
         PART_TIME = "part_time", _("دوام جزئي")
         CONTRACT = "contract", _("عقد")
 
+    class Gender(models.TextChoices):
+        MALE = "M", _("ذكر")
+        FEMALE = "F", _("أنثى")
+
     employee_id = models.CharField(_("رقم الموظف"), max_length=20, unique=True, editable=False)
     national_id = models.CharField(_("الرقم القومي"), max_length=20, blank=True, db_index=True)
     name_ar = models.CharField(_("الاسم بالعربية"), max_length=200)
@@ -95,6 +99,9 @@ class Employee(BaseModel):
     work_group = models.ForeignKey(WorkGroup, on_delete=models.SET_NULL, null=True, blank=True, related_name="employees")
     employment_status = models.CharField(_("الحالة الوظيفية"), max_length=20, choices=Status.choices, default=Status.ACTIVE, db_index=True)
     employment_type = models.CharField(_("نوع التوظيف"), max_length=20, choices=EmploymentType.choices, default=EmploymentType.FULL_TIME)
+    gender = models.CharField(_("النوع"), max_length=1, choices=Gender.choices, blank=True)
+    birth_date = models.DateField(_("تاريخ الميلاد"), null=True, blank=True)
+    card_number = models.CharField(_("رقم الكارت"), max_length=50, blank=True)
     joining_date = models.DateField(_("تاريخ التعيين"), null=True, blank=True)
     termination_date = models.DateField(_("تاريخ انتهاء الخدمة"), null=True, blank=True)
     phone = models.CharField(_("الهاتف"), max_length=20, blank=True)

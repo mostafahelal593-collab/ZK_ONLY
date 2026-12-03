@@ -1,3 +1,4 @@
+from django.db.models import Count
 from django.utils import timezone
 from rest_framework import viewsets
 from rest_framework.decorators import action
@@ -23,7 +24,8 @@ class ITOrHR(RolePermission):
 class ZKDeviceViewSet(viewsets.ModelViewSet):
     serializer_class = ZKDeviceSerializer
     permission_classes = [IsAuthenticated, ITWrite]
-    queryset = ZKDevice.objects.filter(is_deleted=False).select_related("branch")
+    queryset = (ZKDevice.objects.filter(is_deleted=False).select_related("branch")
+                .annotate(raw_logs_total=Count("raw_logs")))
     filterset_fields = ["branch", "protocol", "is_active", "is_online"]
 
     def perform_destroy(self, instance):
@@ -34,11 +36,12 @@ class ZKDeviceViewSet(viewsets.ModelViewSet):
     def sync(self, request, pk=None):
         """مزامنة يدوية فورية (async=true لإرسالها إلى Celery)."""
         device = self.get_object()
+        full = str(request.data.get("full", "")).lower() == "true"
         if str(request.data.get("async", "")).lower() == "true":
             from .tasks import sync_device
             task = sync_device.delay(device.id, triggered_by="manual")
             return Response({"detail": "تمت جدولة المزامنة", "task_id": task.id}, status=202)
-        log = DeviceSyncService(device).sync(triggered_by="manual")
+        log = DeviceSyncService(device).sync(triggered_by="manual", full=full)
         return Response(DeviceSyncLogSerializer(log).data, status=200 if log.status == "success" else 502)
 
     @action(detail=True, methods=["post"], permission_classes=[IsAuthenticated, ITOrHR])
@@ -62,6 +65,18 @@ class ZKDeviceViewSet(viewsets.ModelViewSet):
         device.save(update_fields=["is_online", "last_online_at"])
         return Response({"connected": ok, "is_simulation": adapter.IS_SIMULATION, "device_info": info,
                          "detail": "الاتصال ناجح" if ok else "فشل الاتصال بالجهاز"})
+
+    @action(detail=True, methods=["post"], permission_classes=[IsAuthenticated, ITOrHR])
+    def pull_users(self, request, pk=None):
+        """سحب المستخدمين المسجلين على الجهاز وإنشاء الموظفين غير الموجودين."""
+        device = self.get_object()
+        create = str(request.data.get("create_missing", "true")).lower() != "false"
+        try:
+            result = DeviceSyncService(device).pull_users(create_missing=create)
+        except Exception as e:  # noqa: BLE001
+            DeviceConnectionLog.objects.create(device=device, event_type="pull_users_failed", details={"error": str(e)})
+            return Response({"detail": f"فشل سحب المستخدمين: {e}"}, status=502)
+        return Response({**result, "detail": "تم سحب المستخدمين من الجهاز"})
 
     @action(detail=True, methods=["get"])
     def sync_logs(self, request, pk=None):

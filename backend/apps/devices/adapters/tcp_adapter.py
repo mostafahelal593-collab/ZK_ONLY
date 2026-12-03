@@ -3,7 +3,7 @@ import logging
 from datetime import datetime
 from typing import List, Optional
 
-from .base import BaseZKAdapter, DeviceInfo, RawAttendanceRecord
+from .base import BaseZKAdapter, DeviceInfo, DeviceUser, RawAttendanceRecord
 
 logger = logging.getLogger("devices.tcp_adapter")
 
@@ -61,6 +61,19 @@ class TCPZKAdapter(BaseZKAdapter):
                 raw_data={"user_id": att.user_id, "timestamp": att.timestamp.isoformat(), "punch": att.punch, "status": att.status}))
         logger.info("تم جلب %d سجل من الجهاز %s", len(records), self.ip)
         return records
+
+    def get_users(self) -> List[DeviceUser]:
+        if not self.is_connected or not self._conn:
+            raise RuntimeError("الجهاز غير متصل")
+        users = []
+        for u in self._conn.get_users() or []:
+            uid = str(getattr(u, "user_id", "") or "").strip()
+            if not uid.isdigit():
+                continue
+            users.append(DeviceUser(device_user_id=int(uid), name=(getattr(u, "name", "") or "").strip(),
+                                    privilege=int(getattr(u, "privilege", 0) or 0), card=str(getattr(u, "card", "") or "")))
+        logger.info("تم جلب %d مستخدم من الجهاز %s", len(users), self.ip)
+        return users
 
     def get_device_info(self) -> Optional[DeviceInfo]:
         if not self.is_connected or not self._conn:
