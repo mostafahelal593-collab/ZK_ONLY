@@ -7,6 +7,7 @@ if not exist "%~dp0python\python.exe" (
   exit /b 1
 )
 set "DJANGO_SETTINGS_MODULE=config.settings.windows"
+set "PYTHONUTF8=1"
 set "PORT=8000"
 for /f "usebackq tokens=1,* delims==" %%a in (`findstr /b /c:"PORT=" "%~dp0.env.windows" 2^>nul`) do set "PORT=%%b"
 start "" /min cmd /c "timeout /t 4 /nobreak >nul & start http://localhost:%PORT%/"

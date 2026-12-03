@@ -22,3 +22,6 @@ python-bidi==0.6.12
 waitress==3.0.2
 # Pure-Python .mdb reader (replaces mdbtools on Windows)
 access-parser==0.0.6
+# Windows has no system tz database: Django/zoneinfo need tzdata
+tzdata==2026.6
+colorama==0.4.6

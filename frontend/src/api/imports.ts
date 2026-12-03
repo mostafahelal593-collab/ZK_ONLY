@@ -27,9 +27,9 @@ export interface ImportOptions {
   import_devices: boolean; update_existing: boolean; date_from: string | null; date_to: string | null;
 }
 
-const token = () => store.getState().auth.access;
+export const token = () => store.getState().auth.access;
 
-async function refreshToken(): Promise<boolean> {
+export async function refreshToken(): Promise<boolean> {
   const refresh = store.getState().auth.refresh;
   if (!refresh) return false;
   const r = await fetch(`${API_URL}/auth/refresh/`, {
@@ -49,7 +49,7 @@ function errorText(d: unknown, status: number): string {
   return Object.entries(o).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(' ') : v}`).join(' | ');
 }
 
-async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
+export async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set('Accept-Language', 'ar');
   if (token()) headers.set('Authorization', `Bearer ${token()}`);

@@ -1,9 +1,12 @@
 import { NavLink } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
-import { LayoutDashboard, Users, CalendarCheck, ClipboardCheck, Clock, Fingerprint, BarChart3, LogOut, X, DatabaseZap } from 'lucide-react';
+import { LayoutDashboard, Users, CalendarCheck, ClipboardCheck, Clock, Fingerprint, BarChart3, LogOut, X, DatabaseZap, Timer, CalendarDays, Calculator } from 'lucide-react';
 import BrandLogo from './BrandLogo';
 import { useAuth } from '@/hooks/useAuth';
+
+// رؤساء الأقسام (dept_manager) يرون قسمهم فقط — التصفية الفعلية في الخادم
+const SCHEDULE_ROLES = ['super_admin', 'hr_manager', 'hr_employee', 'dept_manager'];
 
 const links: { to: string; key: string; icon: typeof Users; roles?: string[] }[] = [
   { to: '/', key: 'dashboard', icon: LayoutDashboard },
@@ -13,6 +16,9 @@ const links: { to: string; key: string; icon: typeof Users; roles?: string[] }[]
   { to: '/shifts', key: 'shifts', icon: Clock },
   { to: '/devices', key: 'devices', icon: Fingerprint },
   { to: '/reports', key: 'reports', icon: BarChart3 },
+  { to: '/shift-types', key: 'shiftTypes', icon: Timer, roles: SCHEDULE_ROLES },
+  { to: '/schedules', key: 'schedules', icon: CalendarDays, roles: SCHEDULE_ROLES },
+  { to: '/attendance-report', key: 'attendanceReport', icon: Calculator, roles: SCHEDULE_ROLES },
   { to: '/zk-import', key: 'zkImport', icon: DatabaseZap, roles: ['super_admin', 'hr_manager', 'it_admin'] },
 ];
 

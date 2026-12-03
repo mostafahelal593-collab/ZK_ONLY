@@ -102,6 +102,8 @@ class Employee(BaseModel):
     gender = models.CharField(_("النوع"), max_length=1, choices=Gender.choices, blank=True)
     birth_date = models.DateField(_("تاريخ الميلاد"), null=True, blank=True)
     card_number = models.CharField(_("رقم الكارت"), max_length=50, blank=True)
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, verbose_name=_("حساب المستخدم"), on_delete=models.SET_NULL,
+                                null=True, blank=True, related_name="employee_profile")
     joining_date = models.DateField(_("تاريخ التعيين"), null=True, blank=True)
     termination_date = models.DateField(_("تاريخ انتهاء الخدمة"), null=True, blank=True)
     phone = models.CharField(_("الهاتف"), max_length=20, blank=True)

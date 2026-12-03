@@ -14,6 +14,9 @@ import ShiftsPage from './pages/shifts/ShiftsPage';
 import DevicesPage from './pages/devices/DevicesPage';
 import ReportsPage from './pages/reports/ReportsPage';
 import ZkImportPage from './pages/zk-import/ZkImportPage';
+import ShiftTypesPage from './pages/schedules/ShiftTypesPage';
+import SchedulesPage from './pages/schedules/SchedulesPage';
+import AttendanceReportPage from './pages/schedules/AttendanceReportPage';
 
 function Protected({ children }: { children: JSX.Element }) {
   const { isAuthenticated } = useAuth();
@@ -39,6 +42,9 @@ export default function App() {
         <Route path="/devices" element={<DevicesPage />} />
         <Route path="/reports" element={<ReportsPage />} />
         <Route path="/zk-import" element={<ZkImportPage />} />
+        <Route path="/shift-types" element={<ShiftTypesPage />} />
+        <Route path="/schedules" element={<SchedulesPage />} />
+        <Route path="/attendance-report" element={<AttendanceReportPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

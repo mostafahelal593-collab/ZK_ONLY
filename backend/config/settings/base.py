@@ -44,6 +44,7 @@ LOCAL_APPS = [
     "apps.reports",
     "apps.notifications",
     "apps.zk_import",
+    "apps.schedules",
 ]
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 
@@ -287,3 +288,10 @@ LOGGING = {
 }
 PROBATION_PERIOD_DAYS = config("PROBATION_PERIOD_DAYS", default=90, cast=int)
 ANNUAL_LEAVE_DAYS = config("ANNUAL_LEAVE_DAYS", default=21, cast=int)
+
+# ---------------------------------------------------------------------------
+# حساب الجداول الشهرية (apps.schedules)
+# ---------------------------------------------------------------------------
+SCHEDULE_NIGHT_START = config("SCHEDULE_NIGHT_START", default="22:00")  # بداية "السهر"
+SCHEDULE_NIGHT_END = config("SCHEDULE_NIGHT_END", default="06:00")
+SCHEDULE_FRIDAY_WEEKDAY = 4  # الجمعة في Python (الإثنين=0)

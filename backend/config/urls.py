@@ -18,6 +18,7 @@ urlpatterns = [
     path("api/", include("apps.devices.urls")),
     path("api/", include("apps.reports.urls")),
     path("api/", include("apps.zk_import.urls")),
+    path("api/", include("apps.schedules.urls")),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
