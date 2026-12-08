@@ -65,6 +65,7 @@ def _scheduler():
     except Exception:  # noqa: BLE001
         send_daily_absence_report = None
     from apps.leaves.tasks import freeze_daily_policies
+    from apps.permits.tasks import auto_approve_due
     interval = int(os.environ.get("DEVICE_SYNC_MINUTES", "5")) * 60
     last_sync, last_freeze, done = 0.0, 0.0, set()
     time.sleep(30)  # let the server start first
@@ -77,6 +78,7 @@ def _scheduler():
         if time.time() - last_freeze >= 600:  # daily policy snapshot (time set in settings screen; idempotent)
             last_freeze = time.time()
             _run_safe("daily policy freeze", freeze_daily_policies)
+            _run_safe("permissions auto-approve", auto_approve_due)
         if (1, 30) <= (now.hour, now.minute) < (2, 30) and ("att", day) not in done:
             done.add(("att", day))
             _run_safe("daily attendance", process_daily_attendance)

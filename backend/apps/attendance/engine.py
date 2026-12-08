@@ -51,6 +51,8 @@ class ShiftMatchResult:
     early_departure_minutes: int = 0
     requires_review: bool = False
     review_reason: str = ""
+    raw_late_minutes: int = 0      # الدقائق الفعلية قبل أي سماح (لمحرك الخصومات)
+    raw_early_minutes: int = 0
 
 
 @dataclass
@@ -190,7 +192,7 @@ class ShiftMatcher:
         is_late = diff > shift.grace_period_minutes
         late_minutes = int(diff - shift.grace_period_minutes) if is_late else 0
 
-        is_early, early_minutes = False, 0
+        is_early, early_minutes, raw_early = False, 0, 0
         if check_out:
             co = _local(check_out)
             if _is_flexible(shift):
@@ -201,6 +203,7 @@ class ShiftMatcher:
                 end_date = self.work_date + timedelta(days=1) if shift.is_overnight else self.work_date
                 shift_end = _combine(end_date, shift.end_time, co)
             checkout_diff = (shift_end - co).total_seconds() / 60
+            raw_early = max(0, int(checkout_diff))
             if checkout_diff > shift.early_departure_minutes:
                 is_early, early_minutes = True, int(checkout_diff - shift.early_departure_minutes)
 
@@ -217,6 +220,7 @@ class ShiftMatcher:
             shift=shift, confidence_score=Decimal(str(round(total, 2))), match_method="smart_scoring",
             explanation=explanation, is_late=is_late, late_minutes=late_minutes, is_early_departure=is_early,
             early_departure_minutes=early_minutes, requires_review=requires_review,
+            raw_late_minutes=max(0, int(diff)), raw_early_minutes=raw_early,
             review_reason=f"درجة المطابقة منخفضة ({total:.1f}%) - تحتاج مراجعة يدوية" if requires_review else "",
         )
 
@@ -343,6 +347,8 @@ class AttendanceProcessor:
             if holiday or weekly_off or leave:
                 # يوم عطلة/راحة/إجازة: لا تأخير ولا انصراف مبكر ولا خصم — أي عمل يُحسب إضافياً
                 self._rest_day_work(decision, "عطلة رسمية" if holiday else "إجازة أسبوعية" if weekly_off else "إجازة معتمدة")
+            else:
+                self._apply_permissions(decision)
         else:
             decision = EngineDecision(employee_id=self.employee.id, date=self.work_date, best_match=None,
                                       final_status="holiday" if holiday else "leave" if leave
@@ -351,6 +357,54 @@ class AttendanceProcessor:
         decision.check_out_log_id = co_log.id if co_log else None
         self._save_transaction(decision, leave, holiday, weekly_off)
         return decision
+
+    def _apply_permissions(self, decision: EngineDecision):
+        """إذن معتمد (B4): يغطي دقائق التأخير/الخروج المبكر. ما يتبقى بعده يُحسب كاملاً بدون سماح إضافي."""
+        from apps.permits.services import covered_minutes
+        self.permission_cover = cover = covered_minutes(self.employee, self.work_date)
+        bm = decision.best_match
+        if not bm:
+            return
+        if cover["late"] and bm.raw_late_minutes > 0:
+            rest = bm.raw_late_minutes - cover["late"]
+            bm.is_late, bm.late_minutes = rest > 0, max(0, rest)
+            decision.decision_log.append(f"📝 إذن تأخير معتمد ({cover['late']} د) ← تأخير متبقٍ {max(0, rest)} د")
+        if cover["early_leave"] and bm.raw_early_minutes > 0 and decision.check_out_time:
+            rest = bm.raw_early_minutes - cover["early_leave"]
+            bm.is_early_departure, bm.early_departure_minutes = rest > 0, max(0, rest)
+            decision.decision_log.append(f"📝 إذن خروج مبكر معتمد ({cover['early_leave']} د) ← خروج مبكر متبقٍ {max(0, rest)} د")
+
+    def _scheduled_minutes(self) -> int:
+        p = self.policy
+        if p is None:
+            return 0
+        if p.min_hours:
+            return int(float(p.min_hours) * 60)
+        if p.start_time and p.end_time:
+            a = datetime.combine(self.work_date, p.start_time)
+            b = datetime.combine(self.work_date, p.end_time)
+            if b <= a:
+                b += timedelta(days=1)
+            return int((b - a).total_seconds() // 60)
+        return 0
+
+    def _sync_deductions(self, tx, decision: EngineDecision, status: str, rest_day: bool):
+        """B3: تحويل المخالفات لنتائج خصم (معلقة دائماً — الاعتماد من HR فقط)."""
+        from apps.deductions.engine import sync_for_transaction
+        bm = decision.best_match
+        cover = getattr(self, "permission_cover", None) or {"late": 0, "early_leave": 0}
+        items = {"late": 0, "early_leave": 0, "absence": 0}
+        if bm and decision.check_in_time:
+            items["late"] = bm.raw_late_minutes
+            if decision.check_out_time:
+                items["early_leave"] = bm.raw_early_minutes
+        if status == "absent":
+            items["absence"] = self._scheduled_minutes()
+            confirmed = items["absence"] > 0
+        else:
+            confirmed = bool(bm and decision.final_status == "confirmed"
+                             and Decimal(str(bm.confidence_score)) >= ShiftMatcher.MEDIUM_CONFIDENCE)
+        return sync_for_transaction(tx, items, shift_confirmed=confirmed, rest_day=rest_day, permission_cover=cover)
 
     @staticmethod
     def _rest_day_work(decision: EngineDecision, label: str):
@@ -432,6 +486,7 @@ class AttendanceProcessor:
         tx.violations.exclude(violation_type__in=[t for t, m in (("late", late), ("early_departure", early)) if m > 0]).filter(
             violation_type__in=["late", "early_departure", "absent"], is_excused=False).delete()
         if rest_day:
+            self._sync_deductions(tx, decision, status, True)
             return tx
         # لا خصم عند ثقة منخفضة (< 60%): المخالفة تُسجل للمراجعة فقط
         confident = Decimal(str(tx.shift_match_confidence or 0)) >= ShiftMatcher.MEDIUM_CONFIDENCE
@@ -449,4 +504,5 @@ class AttendanceProcessor:
         if status == "absent":
             AttendanceViolation.objects.update_or_create(transaction=tx, violation_type="absent",
                                                          defaults={"requires_deduction": True})
+        self._sync_deductions(tx, decision, status, False)
         return tx

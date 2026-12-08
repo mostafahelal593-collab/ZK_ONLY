@@ -46,6 +46,8 @@ LOCAL_APPS = [
     "apps.zk_import",
     "apps.schedules",
     "apps.leaves",
+    "apps.deductions",
+    "apps.permits",
 ]
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 
@@ -216,6 +218,10 @@ CELERY_BEAT_SCHEDULE = {
     },
     "freeze-daily-policies": {  # التجميد اليومي (وقته الفعلي من شاشة الإعدادات)
         "task": "apps.leaves.tasks.freeze_daily_policies",
+        "schedule": crontab(minute="*/15"),
+    },
+    "permits-auto-approve": {  # موافقة تلقائية على الأذون بعد X ساعة (من إعدادات الموافقات)
+        "task": "apps.permits.tasks.auto_approve_due",
         "schedule": crontab(minute="*/15"),
     },
     "daily-absence-report": {

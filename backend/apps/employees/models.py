@@ -104,6 +104,8 @@ class Employee(BaseModel):
     card_number = models.CharField(_("رقم الكارت"), max_length=50, blank=True)
     user = models.OneToOneField(settings.AUTH_USER_MODEL, verbose_name=_("حساب المستخدم"), on_delete=models.SET_NULL,
                                 null=True, blank=True, related_name="employee_profile")
+    monthly_salary = models.DecimalField(_("الراتب الشهري"), max_digits=12, decimal_places=2, null=True, blank=True,
+                                         help_text=_("يُستخدم فقط لطريقة الخصم «نسبة من الراتب»"))
     joining_date = models.DateField(_("تاريخ التعيين"), null=True, blank=True)
     termination_date = models.DateField(_("تاريخ انتهاء الخدمة"), null=True, blank=True)
     phone = models.CharField(_("الهاتف"), max_length=20, blank=True)
