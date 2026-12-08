@@ -72,3 +72,12 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [IsHRManager]
     filterset_fields = ["action", "model_name", "user"]
     search_fields = ["description", "model_name"]
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        p = self.request.query_params
+        if p.get("from_date"):
+            qs = qs.filter(timestamp__date__gte=p["from_date"])
+        if p.get("to_date"):
+            qs = qs.filter(timestamp__date__lte=p["to_date"])
+        return qs

@@ -66,6 +66,7 @@ def _scheduler():
         send_daily_absence_report = None
     from apps.leaves.tasks import freeze_daily_policies
     from apps.permits.tasks import auto_approve_due
+    from apps.portal.backup import daily_backup_if_due
     interval = int(os.environ.get("DEVICE_SYNC_MINUTES", "5")) * 60
     last_sync, last_freeze, done = 0.0, 0.0, set()
     time.sleep(30)  # let the server start first
@@ -85,6 +86,9 @@ def _scheduler():
         if send_daily_absence_report and (8, 0) <= (now.hour, now.minute) < (9, 0) and ("abs", day) not in done:
             done.add(("abs", day))
             _run_safe("absence report", send_daily_absence_report)
+        if now.hour >= 3 and ("backup", day) not in done:  # daily backup into backups/ (idempotent per day)
+            done.add(("backup", day))
+            _run_safe("daily backup", daily_backup_if_due)
         time.sleep(30)
 
 

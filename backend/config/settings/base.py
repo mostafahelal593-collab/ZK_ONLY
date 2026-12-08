@@ -49,6 +49,7 @@ LOCAL_APPS = [
     "apps.deductions",
     "apps.permits",
     "apps.payroll",
+    "apps.portal",
 ]
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 
@@ -307,3 +308,6 @@ ANNUAL_LEAVE_DAYS = config("ANNUAL_LEAVE_DAYS", default=21, cast=int)
 SCHEDULE_NIGHT_START = config("SCHEDULE_NIGHT_START", default="22:00")  # بداية "السهر"
 SCHEDULE_NIGHT_END = config("SCHEDULE_NIGHT_END", default="06:00")
 SCHEDULE_FRIDAY_WEEKDAY = 4  # الجمعة في Python (الإثنين=0)
+
+# B10: مجلد النسخ الاحتياطية (افتراضياً بجوار backend/)
+BACKUP_DIR = config("BACKUP_DIR", default=str(BASE_DIR.parent / "backups"))

@@ -5,6 +5,22 @@ from django.utils.translation import gettext_lazy as _
 from apps.core.models import BaseModel, TimestampedModel
 
 
+class Company(BaseModel):
+    """B8: جاهزية تعدد الشركات لاحقاً — كل فرع يتبع شركة (اختياري الآن)."""
+    name = models.CharField(_("اسم الشركة"), max_length=200)
+    code = models.CharField(_("الكود"), max_length=20, unique=True)
+    tax_number = models.CharField(_("الرقم الضريبي"), max_length=50, blank=True)
+    is_active = models.BooleanField(_("نشط"), default=True)
+
+    class Meta:
+        verbose_name = _("شركة")
+        verbose_name_plural = _("الشركات")
+        ordering = ["code"]
+
+    def __str__(self):
+        return self.name
+
+
 class Branch(BaseModel):
     name_ar = models.CharField(_("الاسم بالعربية"), max_length=150)
     name_en = models.CharField(_("الاسم بالإنجليزية"), max_length=150, blank=True)
@@ -13,6 +29,12 @@ class Branch(BaseModel):
     phone = models.CharField(_("الهاتف"), max_length=20, blank=True)
     is_active = models.BooleanField(_("نشط"), default=True)
     manager = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="managed_branches")
+    company = models.ForeignKey(Company, verbose_name=_("الشركة"), on_delete=models.PROTECT, null=True, blank=True,
+                                related_name="branches")
+    default_deduction_policy = models.ForeignKey("deductions.DeductionPolicy", verbose_name=_("سياسة الخصم الافتراضية"),
+                                                 on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    default_shift = models.ForeignKey("shifts.Shift", verbose_name=_("الوردية الافتراضية"), on_delete=models.SET_NULL,
+                                      null=True, blank=True, related_name="+")
 
     class Meta:
         verbose_name = _("فرع")

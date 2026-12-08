@@ -17,6 +17,7 @@ class DeductionPolicySerializer(serializers.ModelSerializer):
     shift_name = serializers.CharField(source="shift.name_ar", read_only=True, default=None)
     employee_name = serializers.CharField(source="employee.name_ar", read_only=True, default=None)
     deduction_method_display = serializers.CharField(source="get_deduction_method_display", read_only=True)
+    level = serializers.CharField(read_only=True)
 
     class Meta:
         model = DeductionPolicy

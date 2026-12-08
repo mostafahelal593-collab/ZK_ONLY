@@ -66,7 +66,7 @@ if (-not (Test-Path (Join-Path $Root "frontend\dist\index.html"))) { Warn "front
 
 # 1 - folders
 Step 1 "Creating folders"
-foreach ($d in @($DATA_DIR, (Join-Path $BACKEND "media\tmp_uploads"), (Join-Path $BACKEND "staticfiles"))) {
+foreach ($d in @($DATA_DIR, (Join-Path $BACKEND "media\tmp_uploads"), (Join-Path $BACKEND "staticfiles"), (Join-Path $Root "backups"))) {
     New-Item -ItemType Directory -Force -Path $d | Out-Null
 }
 OK "folders ready"

@@ -28,6 +28,8 @@ class AttendancePolicySettings(models.Model):
     deduct_only_confirmed_shift = models.BooleanField(
         _("الخصم التلقائي فقط عند تأكيد الوردية"), default=True,
         help_text=_("الوردية غير المؤكدة ← مراجعة يدوية بدون خصم تلقائي"))
+    branch = models.OneToOneField("employees.Branch", verbose_name=_("الفرع (فارغ = عام)"), on_delete=models.CASCADE,
+                                  null=True, blank=True, related_name="attendance_policy")
     updated_at = models.DateTimeField(auto_now=True)
     updated_by = models.ForeignKey(U, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
 
@@ -37,8 +39,13 @@ class AttendancePolicySettings(models.Model):
 
     @classmethod
     def get(cls):
-        obj = cls.objects.order_by("id").first()
+        obj = cls.objects.filter(branch__isnull=True).order_by("id").first()
         return obj or cls.objects.create()
+
+    @classmethod
+    def for_branch(cls, branch_id):
+        """إعدادات الفرع إن وُجدت، وإلا الإعدادات العامة."""
+        return (cls.objects.filter(branch_id=branch_id).first() if branch_id else None) or cls.get()
 
 
 class PublicHoliday(models.Model):

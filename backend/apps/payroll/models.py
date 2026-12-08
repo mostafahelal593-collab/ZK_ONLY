@@ -37,6 +37,8 @@ class SalaryStructure(TimestampedModel):
     other_allowances = models.JSONField(_("بدلات أخرى"), default=list, blank=True)  # [{"name":..., "amount":...}]
     daily_hours = models.DecimalField(_("ساعات اليوم"), max_digits=4, decimal_places=2, default=Decimal("8"))
     effective_from = models.DateField(_("ساري من"))
+    branch = models.ForeignKey("employees.Branch", verbose_name=_("الفرع"), on_delete=models.SET_NULL, null=True,
+                               blank=True, related_name="+")
     created_by = models.ForeignKey(U, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
 
     class Meta:

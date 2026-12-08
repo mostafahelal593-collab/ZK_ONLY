@@ -23,6 +23,7 @@ urlpatterns = [
     path("api/", include("apps.deductions.urls")),
     path("api/", include("apps.permits.urls")),
     path("api/", include("apps.payroll.urls")),
+    path("api/", include("apps.portal.urls")),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
