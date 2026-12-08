@@ -542,6 +542,7 @@ class ZKImporter:
             batch.append(AttendanceRawLog(device=dev, employee_id=emp_id, device_user_id=badge,
                                           timestamp=ts, punch_type=parse_punch_type(r.get("CHECKTYPE")),
                                           raw_data=raw, sync_batch_id=batch_id,
+                                          device_record_id=AttendanceRawLog.make_record_id(badge, ts),
                                           match_status="matched" if emp_id else "unmatched"))
             valid += 1
             if dev.pk not in max_ts or ts > max_ts[dev.pk]:

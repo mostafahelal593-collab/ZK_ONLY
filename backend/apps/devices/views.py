@@ -11,9 +11,10 @@ from apps.accounts.permissions import IsAdminOrReadOnly, RolePermission
 from apps.attendance.models import AttendanceRawLog
 
 from . import reconciliation
-from .models import DeviceConnectionLog, DeviceRecordFailure, DeviceSyncLog, ZKDevice
+from .models import DeviceConnectionLog, DeviceSyncLog, EmployeeDevice, SyncFailureLog, ZKDevice
 from .registry import get_adapter
-from .serializers import DeviceConnectionLogSerializer, DeviceSyncLogSerializer, ZKDeviceSerializer
+from .serializers import (DeviceConnectionLogSerializer, DeviceSyncLogSerializer, EmployeeDeviceSerializer,
+                          ZKDeviceSerializer)
 from .sync_service import DeviceSyncService
 
 
@@ -23,6 +24,26 @@ class ITWrite(IsAdminOrReadOnly):
 
 class ITOrHR(RolePermission):
     allowed_roles = ("it_admin", "hr_manager")
+
+
+def parse_date_range(data, required=False):
+    """from_date/to_date بصيغة YYYY-MM-DD (اختيارية إلا لو required)."""
+    from datetime import date
+    out = []
+    for k in ("from_date", "to_date"):
+        v = data.get(k)
+        if not v:
+            if required:
+                raise ValidationError({k: ["التاريخ مطلوب (YYYY-MM-DD)"]})
+            out.append(None)
+            continue
+        try:
+            out.append(date.fromisoformat(str(v)))
+        except ValueError:
+            raise ValidationError({k: ["صيغة التاريخ YYYY-MM-DD"]})
+    if out[0] and out[1] and out[1] < out[0]:
+        raise ValidationError({"to_date": ["تاريخ النهاية قبل البداية"]})
+    return out
 
 
 class ZKDeviceViewSet(viewsets.ModelViewSet):
@@ -38,14 +59,17 @@ class ZKDeviceViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"], permission_classes=[IsAuthenticated, ITOrHR])
     def sync(self, request, pk=None):
-        """مزامنة يدوية فورية (async=true لإرسالها إلى Celery)."""
+        """مزامنة يدوية. body: {"mode": "new"|"full"|"range", "from_date", "to_date"} (full=true للتوافق، async=true لـ Celery)."""
         device = self.get_object()
-        full = str(request.data.get("full", "")).lower() == "true"
-        if str(request.data.get("async", "")).lower() == "true":
+        mode = request.data.get("mode") or ("full" if str(request.data.get("full", "")).lower() == "true" else "new")
+        if mode not in DeviceSyncService.MODES:
+            raise ValidationError({"mode": ["الوضع: new أو full أو range"]})
+        f, t = parse_date_range(request.data, required=(mode == "range"))
+        if str(request.data.get("async", "")).lower() == "true" and mode == "new":
             from .tasks import sync_device
             task = sync_device.delay(device.id, triggered_by="manual")
             return Response({"detail": "تمت جدولة المزامنة", "task_id": task.id}, status=202)
-        log = DeviceSyncService(device).sync(triggered_by="manual", full=full)
+        log = DeviceSyncService(device).sync(triggered_by="manual", mode=mode, from_date=f, to_date=t)
         return Response(DeviceSyncLogSerializer(log).data, status=200 if log.status == "success" else 502)
 
     @action(detail=True, methods=["post"], permission_classes=[IsAuthenticated, ITOrHR])
@@ -76,7 +100,11 @@ class ZKDeviceViewSet(viewsets.ModelViewSet):
         """سحب السجلات الآن من الجهاز (full=true لسحب كل السجلات المخزنة على الجهاز)."""
         device = self.get_object()
         full = str(request.data.get("full", "")).lower() == "true"
-        log = DeviceSyncService(device).sync(triggered_by="manual", full=full)
+        mode = request.data.get("mode") or ("full" if full else "new")
+        if mode not in DeviceSyncService.MODES:
+            raise ValidationError({"mode": ["الوضع: new أو full أو range"]})
+        f, t = parse_date_range(request.data, required=(mode == "range"))
+        log = DeviceSyncService(device).sync(triggered_by="manual", mode=mode, from_date=f, to_date=t)
         return Response(DeviceSyncLogSerializer(log).data, status=200 if log.status == "success" else 502)
 
     @action(detail=True, methods=["post"], permission_classes=[IsAuthenticated, ITOrHR])
@@ -108,14 +136,17 @@ class ZKDeviceViewSet(viewsets.ModelViewSet):
         except ValueError:
             return Response({"detail": "رقم الصفحة غير صالح"}, status=400)
         off = (page - 1) * size
+        fd, td = parse_date_range(request.query_params)
         if status_f == "failed":
-            fq = DeviceRecordFailure.objects.filter(device=device)
+            fq = reconciliation.filter_range(SyncFailureLog.objects.filter(device=device), "created_at", fd, td)
             total = fq.count()
             rows = [{"id": f"F{f.id}", "kind": "failure", "device_user_id": f.raw_data.get("user_id"),
-                     "timestamp": f.raw_data.get("timestamp"), "match_status": "failed", "match_note": f.reason,
-                     "employee": None, "employee_name": None} for f in fq[off:off + size]]
+                     "timestamp": f.raw_data.get("timestamp"), "match_status": "failed", "match_note": f.error_message,
+                     "device_record_id": f.device_record_id, "employee": None, "employee_name": None}
+                    for f in fq[off:off + size]]
         else:
-            qs = AttendanceRawLog.objects.filter(device=device).select_related("employee").order_by("-timestamp")
+            qs = reconciliation.filter_range(AttendanceRawLog.objects.filter(device=device), "timestamp", fd, td)
+            qs = qs.select_related("employee").order_by("-timestamp")
             if status_f:
                 if status_f not in AttendanceRawLog.MatchStatus.values:
                     return Response({"detail": "حالة غير معروفة"}, status=400)
@@ -126,9 +157,10 @@ class ZKDeviceViewSet(viewsets.ModelViewSet):
             total = qs.count()
             rows = [{"id": r.id, "kind": "raw", "device_user_id": r.device_user_id, "timestamp": r.timestamp,
                      "punch_type": r.punch_type, "match_status": r.match_status, "match_note": r.match_note,
+                     "device_record_id": r.device_record_id,
                      "employee": r.employee_id, "employee_name": r.employee.name_ar if r.employee else None}
                     for r in qs[off:off + size]]
-        return Response({"summary": reconciliation.device_summary(device), "count": total, "page": page,
+        return Response({"summary": reconciliation.device_summary(device, fd, td), "count": total, "page": page,
                          "page_size": size, "results": rows})
 
     @action(detail=True, methods=["get"])
@@ -196,6 +228,28 @@ class ZKDeviceViewSet(viewsets.ModelViewSet):
                          "linked_records": linked, "still_pending": still, "days_to_process": len(pairs),
                          "processing": mode})
 
+    @action(detail=True, methods=["post"], url_path="reprocess-range", permission_classes=[IsAuthenticated, ITOrHR])
+    def reprocess_range(self, request, pk=None):
+        """«إعادة المعالجة بالكامل» لفترة: ربط المعلّق + إعادة حساب كل (موظف، يوم) له بصمات على الجهاز في الفترة.
+        لا يحذف أي سجل خام. الأيام المراجَعة يدوياً لا تُلمس (المحرك يتخطاها)."""
+        from apps.accounts.models import AuditLog
+        device = self.get_object()
+        f, t = parse_date_range(request.data, required=True)
+        if (t - f).days > 366:
+            raise ValidationError({"to_date": ["الحد الأقصى سنة واحدة في المرة"]})
+        start, end = reconciliation.date_bounds(f, t)
+        uids = list(AttendanceRawLog.objects.filter(device=device, match_status="unmatched", timestamp__gte=start,
+                                                    timestamp__lt=end).values_list("device_user_id", flat=True).distinct())
+        linked, _ = reconciliation.relink_unmatched(uids) if uids else (0, [])
+        pairs = reconciliation.range_pairs(device, f, t)
+        mode = reconciliation.dispatch_processing(pairs)
+        AuditLog.objects.create(user=request.user, action="device_reprocess_range", model_name="devices.ZKDevice",
+                                object_id=device.pk, previous_data={"from": str(f), "to": str(t)},
+                                new_data={"linked_records": linked, "days": len(pairs)},
+                                ip_address=request.META.get("REMOTE_ADDR"), description="إعادة المعالجة بالكامل لفترة")
+        return Response({"detail": f"تمت جدولة إعادة معالجة {len(pairs)} يوم/موظف — ربط {linked} سجل معلّق",
+                         "linked_records": linked, "days_to_process": len(pairs), "processing": mode})
+
     @action(detail=True, methods=["get"])
     def sync_logs(self, request, pk=None):
         qs = self.get_object().sync_logs.all()[:50]
@@ -206,6 +260,65 @@ class ZKDeviceViewSet(viewsets.ModelViewSet):
         from .tasks import sync_all_devices
         task = sync_all_devices.delay()
         return Response({"detail": "تمت جدولة مزامنة جميع الأجهزة", "task_id": task.id}, status=202)
+
+
+class EmployeeDeviceViewSet(viewsets.ModelViewSet):
+    """ربط الموظفين بالأجهزة. لا حذف: الإيقاف = active=False، والسجلات القديمة تبقى مربوطة بالموظف."""
+    serializer_class = EmployeeDeviceSerializer
+    permission_classes = [IsAuthenticated, ITOrHR]
+    queryset = EmployeeDevice.objects.select_related("employee", "device")
+    filterset_fields = ["employee", "device", "active"]
+    http_method_names = ["get", "post", "patch", "head", "options"]
+
+    def _audit(self, action_name, obj, before, after, desc):
+        from apps.accounts.models import AuditLog
+        AuditLog.objects.create(user=self.request.user, action=action_name, model_name="devices.EmployeeDevice",
+                                object_id=obj.pk, previous_data=before, new_data=after, description=desc,
+                                ip_address=self.request.META.get("REMOTE_ADDR"))
+
+    def create(self, request, *args, **kwargs):
+        s = self.get_serializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        emp, dev = s.validated_data["employee"], s.validated_data["device"]
+        link = EmployeeDevice.objects.filter(employee=emp, device=dev).first()
+        before = {"active": link.active} if link else None
+        if link:
+            link.active, link.deactivated_at, link.assigned_by = True, None, request.user
+            link.save(update_fields=["active", "deactivated_at", "assigned_by"])
+        else:
+            link = EmployeeDevice.objects.create(employee=emp, device=dev, assigned_by=request.user,
+                                                 note=s.validated_data.get("note", ""))
+        self._audit("employee_device_link", link, before, {"active": True, "device": dev.id}, f"ربط {emp.name_ar} بالجهاز {dev.name}")
+        return Response(EmployeeDeviceSerializer(link).data, status=201)
+
+    def perform_update(self, serializer):
+        before = {"active": serializer.instance.active}
+        active = serializer.validated_data.get("active", serializer.instance.active)
+        obj = serializer.save(deactivated_at=None if active else (serializer.instance.deactivated_at or timezone.now()))
+        self._audit("employee_device_update", obj, before, {"active": obj.active}, "تعديل ربط موظف بجهاز")
+
+    @action(detail=False, methods=["post"])
+    def transfer(self, request):
+        """تغيير جهاز الموظف: body {employee, from_device, to_device} ← القديم active=False والجديد active=True."""
+        from apps.employees.models import Employee
+        emp = Employee.objects.filter(pk=request.data.get("employee")).first()
+        old = ZKDevice.objects.filter(pk=request.data.get("from_device"), is_deleted=False).first()
+        new = ZKDevice.objects.filter(pk=request.data.get("to_device"), is_deleted=False).first()
+        errs = {k: ["مطلوب"] for k, v in (("employee", emp), ("from_device", old), ("to_device", new)) if not v}
+        if not errs and old.pk == new.pk:
+            errs["to_device"] = ["الجهاز الجديد هو نفس القديم"]
+        if errs:
+            raise ValidationError(errs)
+        now = timezone.now()
+        EmployeeDevice.objects.filter(employee=emp, device=old, active=True).update(active=False, deactivated_at=now)
+        link, _ = EmployeeDevice.objects.get_or_create(employee=emp, device=new, defaults={"assigned_by": request.user})
+        link.active, link.deactivated_at, link.assigned_by = True, None, request.user
+        link.save(update_fields=["active", "deactivated_at", "assigned_by"])
+        self._audit("employee_device_transfer", link, {"device": old.id}, {"device": new.id},
+                    f"نقل {emp.name_ar} من {old.name} إلى {new.name}")
+        kept = AttendanceRawLog.objects.filter(employee=emp).count()
+        return Response({"detail": f"تم نقل الموظف إلى {new.name} — سجلاته السابقة ({kept}) باقية مربوطة به",
+                         "link": EmployeeDeviceSerializer(link).data, "records_kept": kept})
 
 
 class DeviceSyncLogViewSet(viewsets.ReadOnlyModelViewSet):
@@ -259,8 +372,8 @@ class ADMSPushView(APIView):
         service = DeviceSyncService(device)
         new_count, dup_count = service.save_records(records)
         now = dj_tz.now()
-        device.is_online, device.last_online_at, device.last_sync_at = True, now, now
-        device.save(update_fields=["is_online", "last_online_at", "last_sync_at"])
+        device.is_online, device.last_online_at, device.last_sync_at, device.last_sync_success = True, now, now, now
+        device.save(update_fields=["is_online", "last_online_at", "last_sync_at", "last_sync_success"])
         DeviceSyncLog.objects.create(device=device, sync_start=now, sync_end=now, status=DeviceSyncLog.Status.SUCCESS,
                                      records_fetched=len(records), records_new=new_count,
                                      records_duplicate=dup_count, triggered_by=DeviceSyncLog.Trigger.SCHEDULED)

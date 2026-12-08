@@ -31,7 +31,9 @@ class AttendanceRawLog(TimestampedModel):
     # حالة الربط: كل سجل من الجهاز يُحفظ دائماً حتى لو رقم المستخدم غير مربوط بموظف
     match_status = models.CharField(_("حالة الربط"), max_length=10, choices=MatchStatus.choices,
                                     default=MatchStatus.UNMATCHED, db_index=True)
-    device_record_id = models.CharField(_("رقم السجل على الجهاز"), max_length=64, blank=True)
+    # الـ ID الأصلي للسجل على الجهاز. لو الجهاز لا يوفّر رقماً فريداً (pyzk يعطي uid المستخدم لا السجل)
+    # يُولَّد مفتاح ثابت = رقم المستخدم + وقت البصمة (UTC) ← فريد لكل جهاز ومستقر عند إعادة القراءة.
+    device_record_id = models.CharField(_("رقم السجل على الجهاز"), max_length=64, null=True, blank=True)
     match_note = models.CharField(_("ملاحظة الربط"), max_length=255, blank=True)
     matched_at = models.DateTimeField(null=True, blank=True)
 
@@ -40,6 +42,22 @@ class AttendanceRawLog(TimestampedModel):
         verbose_name_plural = _("البصمات الخام")
         ordering = ["-timestamp"]
         unique_together = ("device", "device_user_id", "timestamp")
+        constraints = [models.UniqueConstraint(fields=["device", "device_record_id"],
+                                               condition=models.Q(device_record_id__isnull=False),
+                                               name="uniq_rawlog_device_record_id")]
+
+    @staticmethod
+    def make_record_id(device_user_id, ts) -> str:
+        from datetime import timezone as dt_tz
+        from django.utils import timezone as dj_tz
+        if dj_tz.is_naive(ts):
+            ts = dj_tz.make_aware(ts)
+        return f"{device_user_id}-{ts.astimezone(dt_tz.utc):%Y%m%d%H%M%S}"
+
+    def save(self, *args, **kwargs):
+        if not self.device_record_id and self.device_user_id is not None and self.timestamp:
+            self.device_record_id = self.make_record_id(self.device_user_id, self.timestamp)
+        super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
         raise PermissionError("لا يمكن حذف سجلات البصمة الخام")

@@ -8,6 +8,7 @@ import logging
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 from typing import Optional
 
 from django.db.models import Q
@@ -89,14 +90,19 @@ class ShiftMatcher:
     MEDIUM_CONFIDENCE = 60
     LOW_CONFIDENCE = 40
 
-    def __init__(self, employee, work_date: date):
+    def __init__(self, employee, work_date: date, policy=None):
         self.employee = employee
         self.work_date = work_date
+        self.policy = policy
         self.eligible_shifts = self._get_eligible_shifts()
 
     def _get_eligible_shifts(self):
-        """جلب الورديات المؤهلة (مع احترام استثناء تغيير الوردية لهذا اليوم)."""
+        """الورديات المؤهلة: من التجميد اليومي (DailyAttendancePolicy) أولاً، وإلا من الإعداد الحالي."""
         from apps.shifts.models import ScheduleException, ShiftEligibility
+
+        if self.policy is not None:
+            from apps.leaves.snapshot import candidate_shifts
+            return [SimpleNamespace(shift=s, priority=i) for i, s in enumerate(candidate_shifts(self.policy))]
 
         exc = ScheduleException.objects.filter(employee=self.employee, date=self.work_date,
                                                exception_type="shift_change", shift__isnull=False).select_related("shift").first()
@@ -271,13 +277,20 @@ class ShiftMatcher:
 class AttendanceProcessor:
     """معالج الحضور: يربط البصمات الخام، يشغّل محرك المطابقة، ويحفظ النتائج."""
 
-    def __init__(self, employee, work_date: date):
+    def __init__(self, employee, work_date: date, use_snapshot: bool = True):
         self.employee = employee
         self.work_date = work_date
+        self.policy = None
+        if use_snapshot:
+            from apps.leaves.snapshot import get_or_freeze
+            self.policy = get_or_freeze(employee, work_date)
         self.logger = logging.getLogger(f"attendance.processor.{employee.id}")
 
     def _has_overnight_shift(self) -> bool:
         from apps.shifts.models import ShiftEligibility
+        if getattr(self, "policy", None) is not None:
+            from apps.leaves.snapshot import candidate_shifts
+            return any(s.is_overnight for s in candidate_shifts(self.policy))
         return ShiftEligibility.objects.filter(employee=self.employee, is_active=True, shift__is_overnight=True).exists()
 
     def get_raw_logs_for_day(self):
@@ -311,32 +324,65 @@ class AttendanceProcessor:
         from apps.attendance.models import Holiday, Leave
 
         self.logger.info("معالجة حضور الموظف %s ليوم %s", self.employee.employee_id, self.work_date)
-        leave = Leave.objects.filter(employee=self.employee, start_date__lte=self.work_date,
-                                     end_date__gte=self.work_date, status="approved").first()
-        holiday = Holiday.objects.filter(Q(date=self.work_date) | Q(is_recurring=True, date__month=self.work_date.month,
-                                                                     date__day=self.work_date.day)).first()
+        from apps.leaves.models import LeaveRequest
+
+        p = self.policy
+        leave = (LeaveRequest.approved_for(self.employee, self.work_date)
+                 or Leave.objects.filter(employee=self.employee, start_date__lte=self.work_date,
+                                         end_date__gte=self.work_date, status="approved").first())
+        holiday = (p.is_holiday if p is not None else None) or Holiday.objects.filter(
+            Q(date=self.work_date) | Q(is_recurring=True, date__month=self.work_date.month,
+                                       date__day=self.work_date.day)).first()
+        weekly_off = bool(p is not None and p.is_weekly_off)
         ci_log, co_log, ci, co = self.pair_check_in_out(self.get_raw_logs_for_day())
 
         if ci:
-            decision = ShiftMatcher(self.employee, self.work_date).find_best_shift(ci, co)
+            decision = ShiftMatcher(self.employee, self.work_date, policy=p).find_best_shift(ci, co)
             if not co:
                 decision.is_anomaly, decision.anomaly_type = True, "missing_checkout"
+            if holiday or weekly_off or leave:
+                # يوم عطلة/راحة/إجازة: لا تأخير ولا انصراف مبكر ولا خصم — أي عمل يُحسب إضافياً
+                self._rest_day_work(decision, "عطلة رسمية" if holiday else "إجازة أسبوعية" if weekly_off else "إجازة معتمدة")
         else:
             decision = EngineDecision(employee_id=self.employee.id, date=self.work_date, best_match=None,
-                                      final_status="holiday" if holiday else "leave" if leave else "absent")
+                                      final_status="holiday" if holiday else "leave" if leave
+                                      else "day_off" if weekly_off else "absent")
         decision.check_in_log_id = ci_log.id if ci_log else None
         decision.check_out_log_id = co_log.id if co_log else None
-        self._save_transaction(decision, leave, holiday)
+        self._save_transaction(decision, leave, holiday, weekly_off)
         return decision
 
-    def _save_transaction(self, decision: EngineDecision, leave=None, holiday=None):
+    @staticmethod
+    def _rest_day_work(decision: EngineDecision, label: str):
+        bm = decision.best_match
+        if bm:
+            bm.is_late, bm.late_minutes = False, 0
+            bm.is_early_departure, bm.early_departure_minutes = False, 0
+        decision.overtime_minutes = decision.actual_work_minutes
+        decision.rest_day = True
+        decision.decision_log.append(f"🗓️ {label}: لا تأخير ولا خصم — ساعات العمل ({decision.actual_work_minutes} د) تُحسب إضافياً")
+
+    @staticmethod
+    def _real_shift_id(shift):
+        """رقم الوردية المحفوظة (لو حُذفت الوردية لاحقاً تبقى النسخة المجمدة في الشرح فقط)."""
+        from apps.shifts.models import Shift
+        sid = getattr(shift, "id", None)
+        return sid if sid and Shift.objects.filter(id=sid).exists() else None
+
+    def _save_transaction(self, decision: EngineDecision, leave=None, holiday=None, weekly_off=False):
         from apps.attendance.models import AttendanceTransaction, AttendanceViolation
+        from apps.leaves.models import AttendancePolicySettings
 
         bm = decision.best_match
+        rest_day = bool(holiday or weekly_off or leave)
         if holiday and not decision.check_in_time:
             status = "holiday"
         elif leave and not decision.check_in_time:
             status = "leave"
+        elif weekly_off and not decision.check_in_time:
+            status = "day_off"
+        elif rest_day:
+            status = "present"
         elif not decision.check_in_time:
             status = "absent"
         elif bm and bm.is_late:
@@ -351,7 +397,7 @@ class AttendanceProcessor:
         late = bm.late_minutes if bm else 0
         early = bm.early_departure_minutes if bm and decision.check_out_time else 0
         defaults = {
-            "shift": bm.shift if bm else None,
+            "shift_id": self._real_shift_id(bm.shift) if bm else None,
             "check_in_log_id": decision.check_in_log_id, "check_out_log_id": decision.check_out_log_id,
             "check_in_time": decision.check_in_time, "check_out_time": decision.check_out_time,
             "status": status,
@@ -361,6 +407,9 @@ class AttendanceProcessor:
                 "candidates": [{"shift_id": c.shift.id, "shift": c.shift.name_ar, "score": float(c.confidence_score),
                                 "explanation": c.explanation} for c in decision.all_candidates],
                 "decision_log": decision.decision_log, "final_status": decision.final_status,
+                "daily_policy_id": self.policy.id if self.policy is not None else None,
+                "frozen": bool(bm and getattr(bm.shift, "is_frozen", False)),
+                "leave": (getattr(getattr(leave, "leave_type", None), "name_ar", None) or "approved") if leave else None,
             },
             "is_manually_reviewed": False,
             "late_minutes": late, "early_departure_minutes": early,
@@ -382,13 +431,21 @@ class AttendanceProcessor:
 
         tx.violations.exclude(violation_type__in=[t for t, m in (("late", late), ("early_departure", early)) if m > 0]).filter(
             violation_type__in=["late", "early_departure", "absent"], is_excused=False).delete()
+        if rest_day:
+            return tx
         # لا خصم عند ثقة منخفضة (< 60%): المخالفة تُسجل للمراجعة فقط
         confident = Decimal(str(tx.shift_match_confidence or 0)) >= ShiftMatcher.MEDIUM_CONFIDENCE
+        # ممنوع خصم تلقائي على وردية غير مؤكدة (حسب الإعدادات) → مراجعة يدوية
+        if AttendancePolicySettings.get().deduct_only_confirmed_shift and decision.final_status != "confirmed":
+            confident = False
         for vtype, minutes in (("late", late), ("early_departure", early)):
             if minutes > 0:
                 AttendanceViolation.objects.update_or_create(
                     transaction=tx, violation_type=vtype,
                     defaults={"violation_minutes": minutes, "requires_deduction": confident and minutes > 30})
+                if not confident and not tx.requires_review:
+                    tx.requires_review = True
+                    tx.save(update_fields=["requires_review"])
         if status == "absent":
             AttendanceViolation.objects.update_or_create(transaction=tx, violation_type="absent",
                                                          defaults={"requires_deduction": True})

@@ -45,6 +45,7 @@ LOCAL_APPS = [
     "apps.notifications",
     "apps.zk_import",
     "apps.schedules",
+    "apps.leaves",
 ]
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 
@@ -212,6 +213,10 @@ CELERY_BEAT_SCHEDULE = {
     "process-daily-attendance": {
         "task": "apps.devices.tasks.process_daily_attendance",
         "schedule": crontab(minute=30, hour=1),
+    },
+    "freeze-daily-policies": {  # التجميد اليومي (وقته الفعلي من شاشة الإعدادات)
+        "task": "apps.leaves.tasks.freeze_daily_policies",
+        "schedule": crontab(minute="*/15"),
     },
     "daily-absence-report": {
         "task": "apps.notifications.tasks.send_daily_absence_report",

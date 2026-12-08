@@ -22,6 +22,7 @@ class ZKDevice(BaseModel):
     is_active = models.BooleanField(default=True)
     is_online = models.BooleanField(default=False)
     last_sync_at = models.DateTimeField(null=True, blank=True)
+    last_sync_success = models.DateTimeField(_("آخر سحب ناجح"), null=True, blank=True)
     last_online_at = models.DateTimeField(null=True, blank=True)
     sync_interval_minutes = models.PositiveIntegerField(default=5)
     timeout_seconds = models.PositiveIntegerField(default=30)
@@ -82,18 +83,42 @@ class DeviceConnectionLog(models.Model):
         ordering = ["-timestamp"]
 
 
-class DeviceRecordFailure(models.Model):
+class SyncFailureLog(models.Model):
     """سجل من الجهاز تعذّر حفظه كبصمة خام (بيانات تالفة/رقم مستخدم غير صالح) — يُحفظ بالسبب حتى لا يختفي أي سجل."""
     device = models.ForeignKey(ZKDevice, on_delete=models.CASCADE, related_name="record_failures")
     sync_log = models.ForeignKey(DeviceSyncLog, on_delete=models.SET_NULL, null=True, blank=True, related_name="failures")
+    device_record_id = models.CharField(_("رقم السجل على الجهاز"), max_length=64, blank=True)
     raw_data = models.JSONField(default=dict, blank=True)
-    reason = models.CharField(_("السبب"), max_length=255)
+    error_message = models.TextField(_("سبب الفشل"))
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:
-        verbose_name = _("سجل جهاز فاشل")
-        verbose_name_plural = _("سجلات الأجهزة الفاشلة")
+        verbose_name = _("سجل مزامنة فاشل")
+        verbose_name_plural = _("سجلات المزامنة الفاشلة")
         ordering = ["-created_at"]
+
+
+DeviceRecordFailure = SyncFailureLog  # اسم قديم (توافق)
+
+
+class EmployeeDevice(models.Model):
+    """ربط الموظف بجهاز (أو أكثر). تغيير الجهاز = تعطيل الربط القديم وإنشاء/تفعيل الجديد — بدون حذف أي سجلات."""
+    employee = models.ForeignKey("employees.Employee", on_delete=models.CASCADE, related_name="device_links")
+    device = models.ForeignKey(ZKDevice, on_delete=models.CASCADE, related_name="employee_links")
+    active = models.BooleanField(_("نشط"), default=True, db_index=True)
+    assigned_at = models.DateTimeField(auto_now_add=True)
+    deactivated_at = models.DateTimeField(null=True, blank=True)
+    assigned_by = models.ForeignKey("accounts.CustomUser", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    note = models.CharField(_("ملاحظة"), max_length=255, blank=True)
+
+    class Meta:
+        verbose_name = _("ربط موظف بجهاز")
+        verbose_name_plural = _("ربط الموظفين بالأجهزة")
+        constraints = [models.UniqueConstraint(fields=["employee", "device"], name="uniq_employee_device")]
+        ordering = ["employee", "-active", "device"]
+
+    def __str__(self):
+        return f"{self.employee_id} ↔ {self.device_id} ({'نشط' if self.active else 'موقوف'})"
 
 
 class FingerprintTemplate(models.Model):

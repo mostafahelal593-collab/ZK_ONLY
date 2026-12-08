@@ -7,7 +7,7 @@ from django.utils import timezone
 from apps.accounts.models import AuditLog
 from apps.attendance.models import AttendanceRawLog
 from apps.devices.adapters.base import RawAttendanceRecord
-from apps.devices.models import DeviceRecordFailure, ZKDevice
+from apps.devices.models import SyncFailureLog, ZKDevice
 from apps.devices.sync_service import DeviceSyncService
 from apps.employees.models import Employee
 
@@ -34,11 +34,11 @@ def records(employee):
 def test_every_record_accounted_and_idempotent(device, employee):
     svc = DeviceSyncService(device)
     s1 = svc._save_logs(records(employee))
-    assert s1 == {"new": 3, "duplicate": 1, "failed": 1, "matched": 2, "unmatched": 1}
+    assert s1 == {"new": 3, "duplicate": 1, "failed": 1, "matched": 2, "unmatched": 1, "merged": 0}
     assert sum(s1[k] for k in ("new", "duplicate", "failed")) == len(records(employee))
     raw = AttendanceRawLog.objects.get(device_user_id=555)
     assert raw.employee_id is None and raw.match_status == "unmatched"
-    assert DeviceRecordFailure.objects.get(device=device).reason == "رقم مستخدم غير رقمي"
+    assert SyncFailureLog.objects.get(device=device).error_message == "رقم مستخدم غير رقمي"
     s2 = svc._save_logs(records(employee)[:3])  # إعادة القراءة الكاملة: لا تكرار
     assert s2["new"] == 0 and s2["duplicate"] == 3
     assert AttendanceRawLog.objects.filter(device=device).count() == 3

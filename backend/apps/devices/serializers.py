@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import DeviceConnectionLog, DeviceSyncLog, ZKDevice
+from .models import DeviceConnectionLog, DeviceSyncLog, EmployeeDevice, SyncFailureLog, ZKDevice
 
 
 class ZKDeviceSerializer(serializers.ModelSerializer):
@@ -16,7 +16,7 @@ class ZKDeviceSerializer(serializers.ModelSerializer):
         model = ZKDevice
         exclude = ("is_deleted", "deleted_at")
         read_only_fields = ("is_online", "last_sync_at", "last_online_at", "created_by", "updated_by",
-                            "last_clock_sync_at", "last_clock_drift_seconds")
+                            "last_clock_sync_at", "last_clock_drift_seconds", "last_sync_success")
         extra_kwargs = {"password": {"write_only": True}}
 
     def get_is_simulation(self, obj):
@@ -64,4 +64,22 @@ class DeviceSyncLogSerializer(serializers.ModelSerializer):
 class DeviceConnectionLogSerializer(serializers.ModelSerializer):
     class Meta:
         model = DeviceConnectionLog
+        fields = "__all__"
+
+
+class EmployeeDeviceSerializer(serializers.ModelSerializer):
+    employee_name = serializers.CharField(source="employee.name_ar", read_only=True)
+    employee_code = serializers.CharField(source="employee.employee_id", read_only=True)
+    device_name = serializers.CharField(source="device.name", read_only=True)
+
+    class Meta:
+        model = EmployeeDevice
+        fields = ("id", "employee", "employee_name", "employee_code", "device", "device_name",
+                  "active", "assigned_at", "deactivated_at", "note")
+        read_only_fields = ("assigned_at", "deactivated_at")
+
+
+class SyncFailureLogSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SyncFailureLog
         fields = "__all__"

@@ -58,7 +58,7 @@ class TCPZKAdapter(BaseZKAdapter):
             uid = str(getattr(att, "user_id", "") or "").strip()
             raw = {"user_id": uid, "uid": getattr(att, "uid", None), "punch": getattr(att, "punch", None),
                    "status": getattr(att, "status", None), "timestamp": ts.isoformat() if isinstance(ts, datetime) else str(ts)}
-            rec_id = str(getattr(att, "uid", "") or "")
+            rec_id = ""  # pyzk uid = رقم المستخدم الداخلي (غير فريد للسجل) ← المفتاح يُولَّد في خدمة المزامنة
             # لا نتجاهل أي سجل: السجل التالف يُعاد مع سبب الخطأ ليُحفظ كسجل فاشل
             if not isinstance(ts, datetime):
                 records.append(RawAttendanceRecord(None, None, 255, raw, rec_id, "وقت البصمة غير صالح"))

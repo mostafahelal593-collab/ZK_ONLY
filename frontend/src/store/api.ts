@@ -88,8 +88,14 @@ export const api = createApi({
     saveDevice: b.mutation<Any, { id?: number; body: Any }>({
       query: ({ id, body }) => ({ url: id ? `/devices/${id}/` : '/devices/', method: id ? 'PATCH' : 'POST', body }), invalidatesTags: ['Device'],
     }),
-    pullLogs: b.mutation<Any, { id: number; full?: boolean }>({
-      query: ({ id, full }) => ({ url: `/devices/${id}/pull_logs/`, method: 'POST', body: { full: full ? 'true' : 'false' } }), invalidatesTags: ['Device'],
+    pullLogs: b.mutation<Any, { id: number; full?: boolean; mode?: 'new' | 'full' | 'range'; from_date?: string; to_date?: string }>({
+      query: ({ id, full, mode, from_date, to_date }) => ({
+        url: `/devices/${id}/pull_logs/`, method: 'POST',
+        body: mode ? clean({ mode, from_date, to_date }) : { full: full ? 'true' : 'false' },
+      }), invalidatesTags: ['Device'],
+    }),
+    reprocessRange: b.mutation<Any, { id: number; from_date: string; to_date: string }>({
+      query: ({ id, ...body }) => ({ url: `/devices/${id}/reprocess-range/`, method: 'POST', body }), invalidatesTags: ['Device', 'Attendance'],
     }),
     pullUsers: b.mutation<Any, number>({
       query: (id) => ({ url: `/devices/${id}/pull_users/`, method: 'POST', body: {} }), invalidatesTags: ['Device', 'Employee'],
@@ -115,5 +121,5 @@ export const {
   useProcessAttendanceMutation, useDailySummariesQuery, useShiftsQuery, useSaveShiftMutation, useDeleteShiftMutation,
   useDevicesQuery, useSyncDeviceMutation, useTestDeviceMutation, useSyncAllMutation, useSyncLogsQuery,
   useSaveDeviceMutation, usePullLogsMutation, usePullUsersMutation,
-  useReconciliationSummaryQuery, useDeviceReconciliationQuery, useUnmatchedUsersQuery, useMatchDeviceUserMutation, useReprocessDeviceMutation,
+  useReconciliationSummaryQuery, useDeviceReconciliationQuery, useUnmatchedUsersQuery, useMatchDeviceUserMutation, useReprocessDeviceMutation, useReprocessRangeMutation,
 } = api;

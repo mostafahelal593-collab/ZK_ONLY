@@ -18,6 +18,10 @@ import ZkImportPage from './pages/zk-import/ZkImportPage';
 import ShiftTypesPage from './pages/schedules/ShiftTypesPage';
 import SchedulesPage from './pages/schedules/SchedulesPage';
 import AttendanceReportPage from './pages/schedules/AttendanceReportPage';
+import LeaveCalendarPage from './pages/leaves/LeaveCalendarPage';
+import LeaveRequestsPage from './pages/leaves/LeaveRequestsPage';
+import LeaveBalancesPage from './pages/leaves/LeaveBalancesPage';
+import PublicHolidaysPage from './pages/leaves/PublicHolidaysPage';
 
 function Protected({ children }: { children: JSX.Element }) {
   const { isAuthenticated } = useAuth();
@@ -47,6 +51,10 @@ export default function App() {
         <Route path="/shift-types" element={<ShiftTypesPage />} />
         <Route path="/schedules" element={<SchedulesPage />} />
         <Route path="/attendance-report" element={<AttendanceReportPage />} />
+        <Route path="/leave-calendar" element={<LeaveCalendarPage />} />
+        <Route path="/leave-requests" element={<LeaveRequestsPage />} />
+        <Route path="/leave-balances" element={<LeaveBalancesPage />} />
+        <Route path="/public-holidays" element={<PublicHolidaysPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

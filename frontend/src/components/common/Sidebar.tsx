@@ -1,7 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
-import { LayoutDashboard, Users, CalendarCheck, ClipboardCheck, Clock, Fingerprint, BarChart3, LogOut, X, DatabaseZap, ListChecks, Timer, CalendarDays, Calculator } from 'lucide-react';
+import { LayoutDashboard, Users, CalendarCheck, ClipboardCheck, Clock, Fingerprint, BarChart3, LogOut, X, DatabaseZap, ListChecks, Timer, CalendarDays, Calculator, CalendarRange, FileText, Wallet, CalendarHeart } from 'lucide-react';
 import BrandLogo from './BrandLogo';
 import { useAuth } from '@/hooks/useAuth';
 
@@ -20,6 +20,10 @@ const links: { to: string; key: string; icon: typeof Users; roles?: string[] }[]
   { to: '/shift-types', key: 'shiftTypes', icon: Timer, roles: SCHEDULE_ROLES },
   { to: '/schedules', key: 'schedules', icon: CalendarDays, roles: SCHEDULE_ROLES },
   { to: '/attendance-report', key: 'attendanceReport', icon: Calculator, roles: SCHEDULE_ROLES },
+  { to: '/leave-calendar', key: 'leaveCalendar', icon: CalendarRange },
+  { to: '/leave-requests', key: 'leaveRequests', icon: FileText },
+  { to: '/leave-balances', key: 'leaveBalances', icon: Wallet },
+  { to: '/public-holidays', key: 'publicHolidays', icon: CalendarHeart, roles: ['super_admin', 'hr_manager'] },
   { to: '/zk-import', key: 'zkImport', icon: DatabaseZap, roles: ['super_admin', 'hr_manager', 'it_admin'] },
 ];
 
