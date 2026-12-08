@@ -94,6 +94,17 @@ export const api = createApi({
     pullUsers: b.mutation<Any, number>({
       query: (id) => ({ url: `/devices/${id}/pull_users/`, method: 'POST', body: {} }), invalidatesTags: ['Device', 'Employee'],
     }),
+    reconciliationSummary: b.query<Any[], void>({ query: () => '/devices/reconciliation-summary/', providesTags: ['Device'] }),
+    deviceReconciliation: b.query<Any, { id: number } & Params>({
+      query: ({ id, ...params }) => ({ url: `/devices/${id}/reconciliation/`, params: clean(params) }), providesTags: ['Device'],
+    }),
+    unmatchedUsers: b.query<Any[], number>({ query: (id) => `/devices/${id}/unmatched/`, providesTags: ['Device'] }),
+    matchDeviceUser: b.mutation<Any, { id: number; device_user_id: number; employee_id: number }>({
+      query: ({ id, ...body }) => ({ url: `/devices/${id}/match/`, method: 'POST', body }), invalidatesTags: ['Device', 'Employee', 'Attendance'],
+    }),
+    reprocessDevice: b.mutation<Any, { id: number; device_user_ids?: number[] }>({
+      query: ({ id, ...body }) => ({ url: `/devices/${id}/reprocess/`, method: 'POST', body }), invalidatesTags: ['Device', 'Attendance'],
+    }),
   }),
 });
 
@@ -104,4 +115,5 @@ export const {
   useProcessAttendanceMutation, useDailySummariesQuery, useShiftsQuery, useSaveShiftMutation, useDeleteShiftMutation,
   useDevicesQuery, useSyncDeviceMutation, useTestDeviceMutation, useSyncAllMutation, useSyncLogsQuery,
   useSaveDeviceMutation, usePullLogsMutation, usePullUsersMutation,
+  useReconciliationSummaryQuery, useDeviceReconciliationQuery, useUnmatchedUsersQuery, useMatchDeviceUserMutation, useReprocessDeviceMutation,
 } = api;

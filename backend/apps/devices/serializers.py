@@ -15,7 +15,8 @@ class ZKDeviceSerializer(serializers.ModelSerializer):
     class Meta:
         model = ZKDevice
         exclude = ("is_deleted", "deleted_at")
-        read_only_fields = ("is_online", "last_sync_at", "last_online_at", "created_by", "updated_by")
+        read_only_fields = ("is_online", "last_sync_at", "last_online_at", "created_by", "updated_by",
+                            "last_clock_sync_at", "last_clock_drift_seconds")
         extra_kwargs = {"password": {"write_only": True}}
 
     def get_is_simulation(self, obj):

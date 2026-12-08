@@ -25,6 +25,18 @@ def _combine(d: date, t: time, ref: datetime) -> datetime:
     return datetime.combine(d, t, tzinfo=ref.tzinfo)
 
 
+def _is_flexible(shift) -> bool:
+    return bool(getattr(shift, "is_flexible", False) and shift.window_start and shift.window_end)
+
+
+def _flex_window(d: date, shift, ref: datetime) -> tuple:
+    ws = _combine(d, shift.window_start, ref)
+    we = _combine(d, shift.window_end, ref)
+    if we <= ws:
+        we += timedelta(days=1)
+    return ws, we
+
+
 @dataclass
 class ShiftMatchResult:
     """نتيجة مطابقة الوردية"""
@@ -101,11 +113,17 @@ class ShiftMatcher:
         مثال: صباحية 09:00-16:00 ومسائية 16:00-23:00 → بصمة 16:05 تُعيَّن للمسائية.
         """
         punch_time = _local(punch_time)
-        shift_start = _combine(self.work_date, shift.start_time, punch_time)
+        if _is_flexible(shift):
+            # الوردية المرنة: الدخول في أي وقت داخل النافذة = في الموعد؛ التأخير يُحسب من نهاية النافذة
+            ws, we = _flex_window(self.work_date, shift, punch_time)
+            shift_start = we if punch_time > we else ws if punch_time < ws else punch_time
+        else:
+            shift_start = _combine(self.work_date, shift.start_time, punch_time)
         diff_minutes = (punch_time - shift_start).total_seconds() / 60
         grace = shift.grace_period_minutes or 0
         explanation = {"shift_start": shift_start.isoformat(), "punch_time": punch_time.isoformat(),
-                       "diff_minutes": round(diff_minutes, 2), "grace_period": grace}
+                       "diff_minutes": round(diff_minutes, 2), "grace_period": grace,
+                       "flexible": _is_flexible(shift)}
 
         if -30 <= diff_minutes <= 0:
             score, st = 95 + (diff_minutes / 30) * 5, "early_arrival"       # 90-95
@@ -169,8 +187,13 @@ class ShiftMatcher:
         is_early, early_minutes = False, 0
         if check_out:
             co = _local(check_out)
-            end_date = self.work_date + timedelta(days=1) if shift.is_overnight else self.work_date
-            shift_end = _combine(end_date, shift.end_time, co)
+            if _is_flexible(shift):
+                # نهاية متوقعة = وقت الدخول (لا يقل عن بداية النافذة) + الحد الأدنى للساعات
+                ws, _we = _flex_window(self.work_date, shift, co)
+                shift_end = max(_local(check_in), ws) + timedelta(minutes=float(shift.min_hours or 0) * 60)
+            else:
+                end_date = self.work_date + timedelta(days=1) if shift.is_overnight else self.work_date
+                shift_end = _combine(end_date, shift.end_time, co)
             checkout_diff = (shift_end - co).total_seconds() / 60
             if checkout_diff > shift.early_departure_minutes:
                 is_early, early_minutes = True, int(checkout_diff - shift.early_departure_minutes)
@@ -206,9 +229,17 @@ class ShiftMatcher:
 
         candidates = []
         for elig in self.eligible_shifts:
+            if not _is_flexible(elig.shift) and not (elig.shift.start_time and elig.shift.end_time):
+                decision.decision_log.append(f"تخطي وردية '{elig.shift.name_ar}': بياناتها غير مكتملة")
+                continue
             r = self.evaluate_shift(elig.shift, check_in, check_out)
             candidates.append(r)
             decision.decision_log.append(f"تقييم وردية '{elig.shift.name_ar}': {r.confidence_score}%")
+        if not candidates:
+            decision.final_status = "no_eligible_shifts"
+            decision.requires_manual_review = True
+            decision.is_anomaly, decision.anomaly_type = True, "no_eligible_shifts"
+            return decision
         candidates.sort(key=lambda x: x.confidence_score, reverse=True)
         decision.all_candidates = candidates
         best = decision.best_match = candidates[0]

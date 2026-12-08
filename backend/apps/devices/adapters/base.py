@@ -12,6 +12,8 @@ class RawAttendanceRecord:
     timestamp: datetime
     punch_type: int  # 0=check_in, 1=check_out, 255=unknown
     raw_data: dict
+    device_record_id: str = ""
+    error: str = ""  # لو غير فارغ: السجل تالف ويُحفظ كسجل فاشل بالسبب
 
 
 @dataclass
@@ -71,6 +73,10 @@ class BaseZKAdapter(ABC):
 
     def clear_logs(self) -> bool:
         return False
+
+    def sync_clock(self) -> Optional[float]:
+        """ضبط ساعة الجهاز على ساعة السيرفر. يُرجع فرق الساعة (ثانية) قبل الضبط أو None إن لم يدعمها المحول."""
+        return None
 
     def __enter__(self):
         if not self.connect():

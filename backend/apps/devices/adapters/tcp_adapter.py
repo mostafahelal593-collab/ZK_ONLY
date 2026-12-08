@@ -54,11 +54,22 @@ class TCPZKAdapter(BaseZKAdapter):
         naive_start = start_date.replace(tzinfo=None) if start_date and start_date.tzinfo else start_date
         records = []
         for att in self._conn.get_attendance() or []:
-            if naive_start and att.timestamp < naive_start:
+            ts = getattr(att, "timestamp", None)
+            uid = str(getattr(att, "user_id", "") or "").strip()
+            raw = {"user_id": uid, "uid": getattr(att, "uid", None), "punch": getattr(att, "punch", None),
+                   "status": getattr(att, "status", None), "timestamp": ts.isoformat() if isinstance(ts, datetime) else str(ts)}
+            rec_id = str(getattr(att, "uid", "") or "")
+            # لا نتجاهل أي سجل: السجل التالف يُعاد مع سبب الخطأ ليُحفظ كسجل فاشل
+            if not isinstance(ts, datetime):
+                records.append(RawAttendanceRecord(None, None, 255, raw, rec_id, "وقت البصمة غير صالح"))
                 continue
-            records.append(RawAttendanceRecord(
-                device_user_id=int(att.user_id), timestamp=att.timestamp, punch_type=att.punch,
-                raw_data={"user_id": att.user_id, "timestamp": att.timestamp.isoformat(), "punch": att.punch, "status": att.status}))
+            if naive_start and ts < naive_start:
+                continue
+            if not uid.isdigit():
+                records.append(RawAttendanceRecord(None, ts, 255, raw, rec_id, f"رقم مستخدم غير رقمي: {uid[:20]!r}"))
+                continue
+            records.append(RawAttendanceRecord(device_user_id=int(uid), timestamp=ts, punch_type=att.punch,
+                                               raw_data=raw, device_record_id=rec_id))
         logger.info("تم جلب %d سجل من الجهاز %s", len(records), self.ip)
         return records
 
@@ -74,6 +85,21 @@ class TCPZKAdapter(BaseZKAdapter):
                                     privilege=int(getattr(u, "privilege", 0) or 0), card=str(getattr(u, "card", "") or "")))
         logger.info("تم جلب %d مستخدم من الجهاز %s", len(users), self.ip)
         return users
+
+    def sync_clock(self) -> Optional[float]:
+        if not self.is_connected or not self._conn:
+            return None
+        from django.utils import timezone
+        now = timezone.localtime().replace(tzinfo=None, microsecond=0)
+        drift = None
+        try:
+            dev_time = self._conn.get_time()
+            drift = (dev_time - now).total_seconds() if dev_time else None
+        except Exception as e:  # noqa: BLE001
+            logger.warning("تعذر قراءة ساعة الجهاز %s: %s", self.ip, e)
+        self._conn.set_time(now)
+        logger.info("تم ضبط ساعة الجهاز %s (الفرق قبل الضبط: %s ث)", self.ip, drift)
+        return drift if drift is not None else 0.0
 
     def get_device_info(self) -> Optional[DeviceInfo]:
         if not self.is_connected or not self._conn:

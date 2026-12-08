@@ -27,6 +27,9 @@ class ZKDevice(BaseModel):
     timeout_seconds = models.PositiveIntegerField(default=30)
     password = models.CharField(_("كلمة مرور الجهاز"), max_length=50, blank=True)
     notes = models.TextField(blank=True)
+    auto_sync_clock = models.BooleanField(_("مزامنة ساعة الجهاز مع السيرفر عند كل اتصال"), default=True)
+    last_clock_sync_at = models.DateTimeField(null=True, blank=True)
+    last_clock_drift_seconds = models.IntegerField(_("فرق ساعة الجهاز قبل الضبط (ثانية)"), null=True, blank=True)
 
     class Meta:
         verbose_name = _("جهاز بصمة")
@@ -54,6 +57,10 @@ class DeviceSyncLog(models.Model):
     records_fetched = models.PositiveIntegerField(default=0)
     records_new = models.PositiveIntegerField(default=0)
     records_duplicate = models.PositiveIntegerField(default=0)
+    records_failed = models.PositiveIntegerField(default=0)
+    records_matched = models.PositiveIntegerField(default=0)
+    records_unmatched = models.PositiveIntegerField(default=0)
+    is_full_read = models.BooleanField(default=False)
     error_message = models.TextField(blank=True)
     triggered_by = models.CharField(max_length=10, choices=Trigger.choices, default=Trigger.SCHEDULED)
 
@@ -73,6 +80,20 @@ class DeviceConnectionLog(models.Model):
         verbose_name = _("سجل اتصال")
         verbose_name_plural = _("سجلات الاتصال")
         ordering = ["-timestamp"]
+
+
+class DeviceRecordFailure(models.Model):
+    """سجل من الجهاز تعذّر حفظه كبصمة خام (بيانات تالفة/رقم مستخدم غير صالح) — يُحفظ بالسبب حتى لا يختفي أي سجل."""
+    device = models.ForeignKey(ZKDevice, on_delete=models.CASCADE, related_name="record_failures")
+    sync_log = models.ForeignKey(DeviceSyncLog, on_delete=models.SET_NULL, null=True, blank=True, related_name="failures")
+    raw_data = models.JSONField(default=dict, blank=True)
+    reason = models.CharField(_("السبب"), max_length=255)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        verbose_name = _("سجل جهاز فاشل")
+        verbose_name_plural = _("سجلات الأجهزة الفاشلة")
+        ordering = ["-created_at"]
 
 
 class FingerprintTemplate(models.Model):

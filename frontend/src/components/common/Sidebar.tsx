@@ -1,7 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
-import { LayoutDashboard, Users, CalendarCheck, ClipboardCheck, Clock, Fingerprint, BarChart3, LogOut, X, DatabaseZap, Timer, CalendarDays, Calculator } from 'lucide-react';
+import { LayoutDashboard, Users, CalendarCheck, ClipboardCheck, Clock, Fingerprint, BarChart3, LogOut, X, DatabaseZap, ListChecks, Timer, CalendarDays, Calculator } from 'lucide-react';
 import BrandLogo from './BrandLogo';
 import { useAuth } from '@/hooks/useAuth';
 
@@ -15,6 +15,7 @@ const links: { to: string; key: string; icon: typeof Users; roles?: string[] }[]
   { to: '/review', key: 'review', icon: ClipboardCheck },
   { to: '/shifts', key: 'shifts', icon: Clock },
   { to: '/devices', key: 'devices', icon: Fingerprint },
+  { to: '/devices/reconciliation', key: 'reconciliation', icon: ListChecks, roles: ['super_admin', 'hr_manager', 'it_admin', 'hr_employee'] },
   { to: '/reports', key: 'reports', icon: BarChart3 },
   { to: '/shift-types', key: 'shiftTypes', icon: Timer, roles: SCHEDULE_ROLES },
   { to: '/schedules', key: 'schedules', icon: CalendarDays, roles: SCHEDULE_ROLES },
@@ -46,7 +47,7 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
         <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
           {visible.map(({ to, key, icon: Icon }) => (
             <NavLink
-              key={to} to={to} end={to === '/'} onClick={onClose}
+              key={to} to={to} end={to === '/' || to === '/devices'} onClick={onClose}
               className={({ isActive }) => clsx(
                 'flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition',
                 isActive ? 'bg-accent text-white shadow' : 'text-blue-100 hover:bg-primary-light/30',

@@ -2,6 +2,7 @@
 import { store } from '@/store';
 import { API_URL } from '@/store/api';
 import { logout, setCredentials } from '@/store/authSlice';
+import { ApiError, formatApiError } from '@/utils/apiErrors';
 
 export type ImportStatus = 'pending' | 'previewing' | 'ready' | 'running' | 'completed' | 'failed';
 export type Counters = Record<string, Record<string, number>>;
@@ -42,11 +43,7 @@ export async function refreshToken(): Promise<boolean> {
 }
 
 function errorText(d: unknown, status: number): string {
-  if (!d) return `خطأ من الخادم (${status})`;
-  if (typeof d === 'string') return d.slice(0, 300);
-  const o = d as Record<string, unknown>;
-  if (o.detail) return String(o.detail);
-  return Object.entries(o).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(' ') : v}`).join(' | ');
+  return formatApiError(d, status);
 }
 
 export async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
@@ -59,7 +56,7 @@ export async function request<T>(path: string, init: RequestInit = {}, retry = t
   const text = await r.text();
   let data: unknown = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = text; }
-  if (!r.ok) throw new Error(errorText(data, r.status));
+  if (!r.ok) throw new ApiError(data, r.status);
   return data as T;
 }
 

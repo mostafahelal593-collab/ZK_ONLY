@@ -16,14 +16,46 @@ class ShiftSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("أيام التطبيق يجب أن تكون أرقاماً من 0 إلى 6")
         return value
 
+    REQUIRED_MSG = "هذا الحقل مطلوب"
+
+    def _val(self, attrs, key):
+        return attrs[key] if key in attrs else getattr(self.instance, key, None)
+
     def validate(self, attrs):
-        start = attrs.get("start_time", getattr(self.instance, "start_time", None))
-        end = attrs.get("end_time", getattr(self.instance, "end_time", None))
-        if start and end:
-            if end <= start:
-                attrs["is_overnight"] = True  # منطق الوردية الليلية: النهاية في اليوم التالي
-            elif "is_overnight" not in attrs:
-                attrs["is_overnight"] = False
+        shift_type = self._val(attrs, "shift_type") or Shift.ShiftType.MORNING
+        flexible = shift_type == Shift.ShiftType.FLEXIBLE or bool(attrs.get("is_flexible") and "shift_type" not in attrs
+                                                                    and self.instance is None)
+        errors = {}
+        if flexible:
+            attrs["shift_type"], attrs["is_flexible"] = Shift.ShiftType.FLEXIBLE, True
+            ws, we, mh = self._val(attrs, "window_start"), self._val(attrs, "window_end"), self._val(attrs, "min_hours")
+            for key, v in (("window_start", ws), ("window_end", we), ("min_hours", mh)):
+                if v in (None, ""):
+                    errors[key] = [self.REQUIRED_MSG]
+            if ws and we and ws == we:
+                errors["window_end"] = ["نهاية نافذة الدخول يجب أن تختلف عن بدايتها"]
+            if mh is not None and not (0 < float(mh) <= 24):
+                errors["min_hours"] = ["الحد الأدنى للساعات بين 0 و 24"]
+            if errors:
+                raise serializers.ValidationError(errors)
+            # الوردية المرنة ليس لها بداية/نهاية ثابتة
+            attrs["start_time"] = attrs["end_time"] = None
+            attrs["is_overnight"] = False
+            attrs["required_work_hours"] = mh
+            attrs["min_work_hours"] = mh
+        else:
+            attrs["is_flexible"] = False
+            start, end = self._val(attrs, "start_time"), self._val(attrs, "end_time")
+            if not start:
+                errors["start_time"] = [self.REQUIRED_MSG]
+            if not end:
+                errors["end_time"] = [self.REQUIRED_MSG]
+            if errors:
+                raise serializers.ValidationError(errors)
+            if "grace_period_minutes" not in attrs and self.instance is None:
+                attrs["grace_period_minutes"] = 15
+            attrs["is_overnight"] = end <= start  # النهاية قبل البداية = وردية تمتد لليوم التالي
+            attrs["window_start"] = attrs["window_end"] = attrs["min_hours"] = None
         return attrs
 
 

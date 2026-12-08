@@ -2,12 +2,16 @@ from django.db.models import Count
 from django.utils import timezone
 from rest_framework import viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from apps.accounts.permissions import IsAdminOrReadOnly, RolePermission
 
-from .models import DeviceConnectionLog, DeviceSyncLog, ZKDevice
+from apps.attendance.models import AttendanceRawLog
+
+from . import reconciliation
+from .models import DeviceConnectionLog, DeviceRecordFailure, DeviceSyncLog, ZKDevice
 from .registry import get_adapter
 from .serializers import DeviceConnectionLogSerializer, DeviceSyncLogSerializer, ZKDeviceSerializer
 from .sync_service import DeviceSyncService
@@ -53,6 +57,7 @@ class ZKDeviceViewSet(viewsets.ModelViewSet):
         if ok:
             try:
                 with adapter:
+                    DeviceSyncService(device).sync_clock(adapter)
                     i = adapter.get_device_info()
                     info = i.__dict__ if i else None
             except Exception:  # noqa: BLE001
@@ -85,6 +90,111 @@ class ZKDeviceViewSet(viewsets.ModelViewSet):
             DeviceConnectionLog.objects.create(device=device, event_type="pull_users_failed", details={"error": str(e)})
             return Response({"detail": f"فشل سحب المستخدمين: {e}"}, status=502)
         return Response({**result, "detail": "تم سحب المستخدمين من الجهاز"})
+
+    # ---------- المطابقة (Reconciliation) ----------
+    @action(detail=False, methods=["get"], url_path="reconciliation-summary")
+    def reconciliation_summary(self, request):
+        """ملخص المطابقة لكل الأجهزة."""
+        return Response([reconciliation.device_summary(d) for d in ZKDevice.objects.filter(is_deleted=False)])
+
+    @action(detail=True, methods=["get"])
+    def reconciliation(self, request, pk=None):
+        """ملخص جهاز + جدول السجلات مصفّى بالحالة (?status=matched|unmatched|duplicate|failed&page=1&page_size=50)."""
+        device = self.get_object()
+        status_f = request.query_params.get("status") or ""
+        try:
+            page = max(1, int(request.query_params.get("page", 1)))
+            size = min(500, max(1, int(request.query_params.get("page_size", 50))))
+        except ValueError:
+            return Response({"detail": "رقم الصفحة غير صالح"}, status=400)
+        off = (page - 1) * size
+        if status_f == "failed":
+            fq = DeviceRecordFailure.objects.filter(device=device)
+            total = fq.count()
+            rows = [{"id": f"F{f.id}", "kind": "failure", "device_user_id": f.raw_data.get("user_id"),
+                     "timestamp": f.raw_data.get("timestamp"), "match_status": "failed", "match_note": f.reason,
+                     "employee": None, "employee_name": None} for f in fq[off:off + size]]
+        else:
+            qs = AttendanceRawLog.objects.filter(device=device).select_related("employee").order_by("-timestamp")
+            if status_f:
+                if status_f not in AttendanceRawLog.MatchStatus.values:
+                    return Response({"detail": "حالة غير معروفة"}, status=400)
+                qs = qs.filter(match_status=status_f)
+            uid = request.query_params.get("device_user_id")
+            if uid and uid.isdigit():
+                qs = qs.filter(device_user_id=int(uid))
+            total = qs.count()
+            rows = [{"id": r.id, "kind": "raw", "device_user_id": r.device_user_id, "timestamp": r.timestamp,
+                     "punch_type": r.punch_type, "match_status": r.match_status, "match_note": r.match_note,
+                     "employee": r.employee_id, "employee_name": r.employee.name_ar if r.employee else None}
+                    for r in qs[off:off + size]]
+        return Response({"summary": reconciliation.device_summary(device), "count": total, "page": page,
+                         "page_size": size, "results": rows})
+
+    @action(detail=True, methods=["get"])
+    def unmatched(self, request, pk=None):
+        """أرقام المستخدمين على الجهاز غير المربوطة بموظف (مع عدد سجلاتها)."""
+        return Response(reconciliation.unmatched_users(self.get_object()))
+
+    @action(detail=True, methods=["post"], permission_classes=[IsAuthenticated, ITOrHR])
+    def match(self, request, pk=None):
+        """ربط رقم مستخدم على الجهاز بموظف ومعالجة سجلاته المعلقة. body: {device_user_id, employee_id}"""
+        from apps.accounts.models import AuditLog
+        from apps.employees.models import Employee
+        device = self.get_object()
+        errors = {}
+        try:
+            uid = int(request.data.get("device_user_id"))
+        except (TypeError, ValueError):
+            errors["device_user_id"] = ["رقم المستخدم على الجهاز مطلوب ويجب أن يكون رقماً"]
+        emp = Employee.objects.filter(pk=request.data.get("employee_id")).first() if request.data.get("employee_id") else None
+        if not emp:
+            errors["employee_id"] = ["اختر موظفاً صحيحاً"]
+        if errors:
+            raise ValidationError(errors)
+        other = Employee.all_objects.filter(device_user_id=uid).exclude(pk=emp.pk).first()
+        if other:
+            raise ValidationError({"device_user_id": [f"الرقم {uid} مربوط بالفعل بالموظف {other.name_ar}"]})
+        if emp.device_user_id and emp.device_user_id != uid:
+            raise ValidationError({"employee_id": [f"الموظف مربوط برقم آخر على الجهاز ({emp.device_user_id})"]})
+        before = {"device_user_id": emp.device_user_id}
+        if emp.device_user_id != uid:
+            emp.device_user_id = uid
+            emp.save(update_fields=["device_user_id"])
+        linked, pairs = reconciliation.relink_unmatched([uid])
+        mode = reconciliation.dispatch_processing(pairs)
+        AuditLog.objects.create(user=request.user, action="device_user_match", model_name="employees.Employee",
+                                object_id=emp.pk, previous_data=before,
+                                new_data={"device_user_id": uid, "device_id": device.id, "linked_records": linked},
+                                ip_address=request.META.get("REMOTE_ADDR"),
+                                description=f"ربط رقم الجهاز {uid} بالموظف {emp.name_ar}")
+        return Response({"detail": f"تم ربط {linked} سجل بالموظف {emp.name_ar}", "linked_records": linked,
+                         "days_to_process": len(pairs), "processing": mode})
+
+    @action(detail=True, methods=["post"], permission_classes=[IsAuthenticated, ITOrHR])
+    def reprocess(self, request, pk=None):
+        """زر «معالجة»: إعادة ربط السجلات المعلقة (لو أُضيف الموظف لاحقاً) وتشغيل المحرك للأيام المتأثرة."""
+        from apps.accounts.models import AuditLog
+        device = self.get_object()
+        ids = request.data.get("device_user_ids")
+        uids = None
+        if ids:
+            try:
+                uids = [int(x) for x in ids]
+            except (TypeError, ValueError):
+                raise ValidationError({"device_user_ids": ["قائمة أرقام غير صالحة"]})
+        else:
+            uids = list(AttendanceRawLog.objects.filter(device=device, match_status="unmatched")
+                        .values_list("device_user_id", flat=True).distinct())
+        linked, pairs = reconciliation.relink_unmatched(uids)
+        mode = reconciliation.dispatch_processing(pairs)
+        AuditLog.objects.create(user=request.user, action="device_reprocess", model_name="devices.ZKDevice",
+                                object_id=device.pk, new_data={"linked_records": linked, "days": len(pairs)},
+                                ip_address=request.META.get("REMOTE_ADDR"), description="معالجة السجلات المعلقة")
+        still = AttendanceRawLog.objects.filter(device=device, match_status="unmatched").count()
+        return Response({"detail": f"تم ربط {linked} سجل — المتبقي معلّق: {still} (يحتاج ربط رقم المستخدم بموظف)",
+                         "linked_records": linked, "still_pending": still, "days_to_process": len(pairs),
+                         "processing": mode})
 
     @action(detail=True, methods=["get"])
     def sync_logs(self, request, pk=None):

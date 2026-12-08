@@ -12,6 +12,7 @@ import AttendancePage from './pages/attendance/AttendancePage';
 import ReviewQueuePage from './pages/attendance/ReviewQueuePage';
 import ShiftsPage from './pages/shifts/ShiftsPage';
 import DevicesPage from './pages/devices/DevicesPage';
+import ReconciliationPage from './pages/devices/ReconciliationPage';
 import ReportsPage from './pages/reports/ReportsPage';
 import ZkImportPage from './pages/zk-import/ZkImportPage';
 import ShiftTypesPage from './pages/schedules/ShiftTypesPage';
@@ -40,6 +41,7 @@ export default function App() {
         <Route path="/review" element={<ReviewQueuePage />} />
         <Route path="/shifts" element={<ShiftsPage />} />
         <Route path="/devices" element={<DevicesPage />} />
+        <Route path="/devices/reconciliation" element={<ReconciliationPage />} />
         <Route path="/reports" element={<ReportsPage />} />
         <Route path="/zk-import" element={<ZkImportPage />} />
         <Route path="/shift-types" element={<ShiftTypesPage />} />

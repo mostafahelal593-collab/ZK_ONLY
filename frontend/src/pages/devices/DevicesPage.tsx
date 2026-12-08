@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
-import { RefreshCw, PlugZap, Fingerprint, Plus, Download, UserPlus, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { RefreshCw, PlugZap, Fingerprint, Plus, Download, UserPlus, X, HardDriveDownload, ListChecks } from 'lucide-react';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import {
   useBranchesQuery, useDevicesQuery, usePullLogsMutation, usePullUsersMutation, useSaveDeviceMutation, useSyncAllMutation,
@@ -72,8 +73,13 @@ export default function DevicesPage() {
   const allLogs: Any[] = logs?.results || [];
   const errors = allLogs.filter((l) => l.status !== 'success');
 
-  const doSync = async (id: number) => {
-    try { const r = await pullLogs({ id }).unwrap(); toast.success(`تم سحب ${r?.records_fetched ?? 0} سجل (${r?.records_new ?? 0} جديد)`); }
+  const doSync = async (id: number, full = false) => {
+    if (full && !confirm('قراءة كاملة لكل السجلات المخزنة على الجهاز؟ قد تستغرق عدة دقائق — السجلات الموجودة لن تتكرر.')) return;
+    try {
+      const r = await pullLogs({ id, full }).unwrap();
+      toast.success(`${full ? 'قراءة كاملة' : 'قراءة الجديد'}: ${r?.records_fetched ?? 0} سجل — جديد ${r?.records_new ?? 0}، مكرر ${r?.records_duplicate ?? 0}، `
+        + `مربوط ${r?.records_matched ?? 0}، معلّق ${r?.records_unmatched ?? 0}، فاشل ${r?.records_failed ?? 0}`, { duration: 8000 });
+    }
     catch (e) { toast.error((e as Any)?.data?.error_message || apiError(e)); }
   };
   const doUsers = async (id: number) => {
@@ -91,6 +97,7 @@ export default function DevicesPage() {
       <div className="flex justify-between items-center">
         <h1 className="text-2xl font-extrabold text-brand-900">{t('nav.devices')}</h1>
         <div className="flex gap-2">
+          <Link to="/devices/reconciliation" className="btn-outline"><ListChecks size={16} />مطابقة السجلات</Link>
           <button className="btn-outline" onClick={() => setShowAdd(true)}><Plus size={16} />إضافة جهاز</button>
           <button className="btn-primary" onClick={doAll} disabled={syncingAll}><RefreshCw size={16} className={syncingAll ? 'animate-spin' : ''} />{t('dev.syncAll')}</button>
         </div>
@@ -116,12 +123,17 @@ export default function DevicesPage() {
                 <div><div className="text-slate-500 text-xs">{t('dev.records')}</div>{typeof lastCount(d) === 'number' ? lastCount(d).toLocaleString('en-US') : lastCount(d)}</div>
                 <div><div className="text-slate-500 text-xs">{t('common.branch')}</div>{d.branch_name || '—'}</div>
                 <div><div className="text-slate-500 text-xs">الموقع</div>{d.location || '—'}</div>
+                <div className="col-span-2"><div className="text-slate-500 text-xs">ضبط ساعة الجهاز</div>
+                  {d.auto_sync_clock === false ? 'متوقف' : d.last_clock_sync_at ? `${fmtDateTime(d.last_clock_sync_at)}${d.last_clock_drift_seconds != null ? ` (كان الفرق ${Math.round(d.last_clock_drift_seconds)} ث)` : ''}` : 'عند أول اتصال'}</div>
               </div>
-              <div className="grid grid-cols-3 gap-2">
-                <button className="btn-outline justify-center text-xs" disabled={testing} onClick={() => doTest(d.id)}><PlugZap size={14} />اختبار الاتصال</button>
-                <button className="btn-primary justify-center text-xs" disabled={syncing} onClick={() => doSync(d.id)}>
-                  {syncing && syncingId === d.id ? <RefreshCw size={14} className="animate-spin" /> : <Download size={14} />}سحب السجلات الآن
+              <div className="grid grid-cols-2 gap-2">
+                <button className="btn-primary justify-center text-xs" disabled={syncing} onClick={() => doSync(d.id)} title="يقرأ السجلات من آخر مزامنة">
+                  {syncing && syncingId === d.id && !syncingArgs?.full ? <RefreshCw size={14} className="animate-spin" /> : <Download size={14} />}قراءة الجديد
                 </button>
+                <button className="btn-outline justify-center text-xs" disabled={syncing} onClick={() => doSync(d.id, true)} title="يقرأ كل السجلات المخزنة على الجهاز">
+                  {syncing && syncingId === d.id && syncingArgs?.full ? <RefreshCw size={14} className="animate-spin" /> : <HardDriveDownload size={14} />}قراءة كاملة
+                </button>
+                <button className="btn-outline justify-center text-xs" disabled={testing} onClick={() => doTest(d.id)}><PlugZap size={14} />اختبار الاتصال</button>
                 <button className="btn-outline justify-center text-xs" disabled={pullingUsers} onClick={() => doUsers(d.id)}>
                   <UserPlus size={14} className={pullingUsers && pullingId === d.id ? 'animate-pulse' : ''} />سحب المستخدمين
                 </button>

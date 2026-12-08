@@ -12,13 +12,18 @@ class Shift(BaseModel):
         NIGHT = "night", _("ليلية")
         ADMINISTRATIVE = "administrative", _("إدارية")
         CUSTOM = "custom", _("مخصصة")
+        FLEXIBLE = "flexible", _("مرنة")
 
     name_ar = models.CharField(_("الاسم بالعربية"), max_length=100)
     name_en = models.CharField(_("الاسم بالإنجليزية"), max_length=100, blank=True)
     code = models.CharField(_("الكود"), max_length=20, unique=True)
     shift_type = models.CharField(_("نوع الوردية"), max_length=20, choices=ShiftType.choices, default=ShiftType.MORNING)
-    start_time = models.TimeField(_("وقت البداية"))
-    end_time = models.TimeField(_("وقت النهاية"))
+    # للوردية الثابتة: البداية والنهاية إلزاميتان. للمرنة: تُترك فارغة ويُستخدم نافذة الدخول + الحد الأدنى للساعات
+    start_time = models.TimeField(_("وقت البداية"), null=True, blank=True)
+    end_time = models.TimeField(_("وقت النهاية"), null=True, blank=True)
+    window_start = models.TimeField(_("بداية نافذة الدخول (مرنة)"), null=True, blank=True)
+    window_end = models.TimeField(_("نهاية نافذة الدخول (مرنة)"), null=True, blank=True)
+    min_hours = models.DecimalField(_("الحد الأدنى لساعات العمل (مرنة)"), max_digits=4, decimal_places=2, null=True, blank=True)
     is_overnight = models.BooleanField(_("وردية ليلية تمتد لليوم التالي"), default=False)
     grace_period_minutes = models.PositiveIntegerField(_("فترة السماح للتأخير"), default=15)
     early_departure_minutes = models.PositiveIntegerField(_("السماح بالانصراف المبكر"), default=0)
@@ -37,7 +42,11 @@ class Shift(BaseModel):
         ordering = ["start_time"]
 
     def __str__(self):
-        return f"{self.name_ar} ({self.start_time:%H:%M}-{self.end_time:%H:%M})"
+        if self.is_flexible and self.window_start and self.window_end:
+            return f"{self.name_ar} (مرنة {self.window_start:%H:%M}-{self.window_end:%H:%M} / {self.min_hours}س)"
+        if self.start_time and self.end_time:
+            return f"{self.name_ar} ({self.start_time:%H:%M}-{self.end_time:%H:%M})"
+        return self.name_ar
 
 
 class ShiftEligibility(TimestampedModel):

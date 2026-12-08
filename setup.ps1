@@ -183,17 +183,24 @@ try {
     $ErrorActionPreference = "Stop"
 } catch { $ErrorActionPreference = "Stop"; Warn "Could not add the firewall rule (needs 'Run as administrator'). Only this PC can open the system until port $Port is allowed." }
 
-# 9 - desktop shortcut
-Step 9 "Desktop shortcut"
+# 9 - desktop + Start Menu shortcuts (with the TARABUT icon)
+Step 9 "Desktop + Start Menu shortcuts"
 try {
     $wsh = New-Object -ComObject WScript.Shell
-    $desktop = [Environment]::GetFolderPath("Desktop")
-    $lnk = $wsh.CreateShortcut((Join-Path $desktop "TARABUT Attendance.lnk"))
-    $lnk.TargetPath = Join-Path $Root "start.bat"
-    $lnk.WorkingDirectory = $Root
-    $lnk.Description = "TARABUT TECH Attendance System"
-    $lnk.Save()
-    OK "shortcut 'TARABUT Attendance' created on the desktop"
+    $icon = Join-Path $Root "tarabut.ico"
+    $targets = @(
+        (Join-Path ([Environment]::GetFolderPath("Desktop")) "TARABUT Attendance.lnk"),
+        (Join-Path ([Environment]::GetFolderPath("Programs")) "TARABUT Attendance.lnk")
+    )
+    foreach ($path in $targets) {
+        $lnk = $wsh.CreateShortcut($path)
+        $lnk.TargetPath = Join-Path $Root "start.bat"
+        $lnk.WorkingDirectory = $Root
+        $lnk.Description = "TARABUT TECH Attendance System"
+        if (Test-Path $icon) { $lnk.IconLocation = "$icon,0" } else { Warn "tarabut.ico not found - default icon used" }
+        $lnk.Save()
+    }
+    OK "shortcuts 'TARABUT Attendance' created on the desktop and in the Start Menu"
 } catch { Warn "Could not create the shortcut: $($_.Exception.Message)" }
 
 Write-Host ""

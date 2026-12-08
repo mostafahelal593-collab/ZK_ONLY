@@ -14,6 +14,12 @@ class AttendanceRawLog(TimestampedModel):
         CHECK_OUT = "check_out", _("انصراف")
         UNKNOWN = "unknown", _("غير معروف")
 
+    class MatchStatus(models.TextChoices):
+        MATCHED = "matched", _("مربوط بموظف")
+        UNMATCHED = "unmatched", _("معلّق - غير مربوط")
+        DUPLICATE = "duplicate", _("مكرر")
+        FAILED = "failed", _("فاشل")
+
     device = models.ForeignKey("devices.ZKDevice", on_delete=models.PROTECT, related_name="raw_logs")
     employee = models.ForeignKey("employees.Employee", on_delete=models.PROTECT, null=True, blank=True, related_name="raw_logs")
     device_user_id = models.IntegerField(db_index=True)
@@ -22,6 +28,12 @@ class AttendanceRawLog(TimestampedModel):
     is_duplicate = models.BooleanField(default=False)
     raw_data = models.JSONField(default=dict, blank=True)
     sync_batch_id = models.CharField(max_length=64, blank=True, db_index=True)
+    # حالة الربط: كل سجل من الجهاز يُحفظ دائماً حتى لو رقم المستخدم غير مربوط بموظف
+    match_status = models.CharField(_("حالة الربط"), max_length=10, choices=MatchStatus.choices,
+                                    default=MatchStatus.UNMATCHED, db_index=True)
+    device_record_id = models.CharField(_("رقم السجل على الجهاز"), max_length=64, blank=True)
+    match_note = models.CharField(_("ملاحظة الربط"), max_length=255, blank=True)
+    matched_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         verbose_name = _("بصمة خام")

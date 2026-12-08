@@ -7,6 +7,7 @@ import LoadingSpinner from '@/components/common/LoadingSpinner';
 import { API_URL, Any, useBranchesQuery, useDepartmentsQuery, useEmployeesQuery } from '@/store/api';
 import { logout, setCredentials } from '@/store/authSlice';
 import type { RootState } from '@/store';
+import { formatApiError } from '@/utils/apiErrors';
 
 /** أنواع التقارير الـ 13 المدعومة في الـ backend (/api/reports/{type}/) */
 export const REPORT_TYPES = [
@@ -85,7 +86,7 @@ export default function ReportsPage() {
   };
 
   const errorText = async (res: Response) => {
-    try { const j = await res.json(); return j.detail || `خطأ ${res.status}`; } catch { return `خطأ ${res.status}`; }
+    try { return formatApiError(await res.json(), res.status); } catch { return `خطأ ${res.status}`; }
   };
 
   const loadData = async () => {

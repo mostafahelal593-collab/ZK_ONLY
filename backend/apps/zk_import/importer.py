@@ -538,9 +538,11 @@ class ZKImporter:
                    "sensor": r.get("SENSORID", ""), "sn": sn, "workcode": r.get("WorkCode", "")}
             if (r.get("Memoinfo") or "").strip():
                 raw["memo"] = r["Memoinfo"].strip()[:200]
-            batch.append(AttendanceRawLog(device=dev, employee_id=self.badge_to_emp.get(badge), device_user_id=badge,
+            emp_id = self.badge_to_emp.get(badge)
+            batch.append(AttendanceRawLog(device=dev, employee_id=emp_id, device_user_id=badge,
                                           timestamp=ts, punch_type=parse_punch_type(r.get("CHECKTYPE")),
-                                          raw_data=raw, sync_batch_id=batch_id))
+                                          raw_data=raw, sync_batch_id=batch_id,
+                                          match_status="matched" if emp_id else "unmatched"))
             valid += 1
             if dev.pk not in max_ts or ts > max_ts[dev.pk]:
                 max_ts[dev.pk] = ts

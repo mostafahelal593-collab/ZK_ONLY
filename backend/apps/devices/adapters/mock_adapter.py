@@ -48,3 +48,6 @@ class MockZKAdapter(BaseZKAdapter):
 
     def test_connection(self) -> bool:
         return True
+
+    def sync_clock(self) -> Optional[float]:
+        return 0.0

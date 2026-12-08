@@ -385,7 +385,8 @@ class LatenessReport(BaseReport):
         start, end = _period(filters)
         return [{"date": t.date.isoformat(), "employee_id": t.employee.employee_id, "name": t.employee.name_ar,
                  "shift": t.shift.name_ar if t.shift else "-",
-                 "shift_start": t.shift.start_time.strftime("%H:%M") if t.shift else "-",
+                 "shift_start": (t.shift.start_time or t.shift.window_end).strftime("%H:%M")
+                 if t.shift and (t.shift.start_time or t.shift.window_end) else "-",
                  "check_in": _fmt_time(t.check_in_time), "late_minutes": t.late_minutes}
                 for t in _tx_qs(filters, start, end).filter(late_minutes__gt=0).order_by("date")]
 
