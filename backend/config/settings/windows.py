@@ -81,7 +81,14 @@ for _h in ("file", "devices_file"):
 # ---------------------------------------------------------------------------
 # الأمان — شبكة محلية بدون شهادة SSL
 # ---------------------------------------------------------------------------
-SECURE_SSL_REDIRECT = False
-SECURE_HSTS_SECONDS = 0
-SESSION_COOKIE_SECURE = False
-CSRF_COOKIE_SECURE = False
+# افتراضياً HTTP داخل الشبكة؛ لو اتركّبت شهادة على الخادم: USE_HTTPS=true يفعّل كل إعدادات HTTPS.
+USE_HTTPS = os.environ.get("USE_HTTPS", "False").lower() == "true"
+SECURE_SSL_REDIRECT = USE_HTTPS
+SECURE_HSTS_SECONDS = 31536000 if USE_HTTPS else 0
+SESSION_COOKIE_SECURE = USE_HTTPS
+CSRF_COOKIE_SECURE = USE_HTTPS
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = "DENY"
+if not USE_HTTPS:
+    # تحذيرات HTTPS غير منطبقة على تشغيل LAN عبر HTTP (تفعيلها يكسر تسجيل الدخول)
+    SILENCED_SYSTEM_CHECKS = SILENCED_SYSTEM_CHECKS + ["security.W004", "security.W008", "security.W012", "security.W016"]  # noqa: F405

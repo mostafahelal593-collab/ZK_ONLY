@@ -187,6 +187,8 @@ SPECTACULAR_SETTINGS = {
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
 }
+# تحذيرات توليد توثيق OpenAPI للـ function views (تنزيل ملفات/PDF) — لا تؤثر على التشغيل
+SILENCED_SYSTEM_CHECKS = ["drf_spectacular.W001", "drf_spectacular.W002"]
 
 # ---------------------------------------------------------------------------
 # CORS

@@ -22,7 +22,7 @@ class SalaryStructureSerializer(serializers.ModelSerializer):
     class Meta:
         model = SalaryStructure
         fields = ["id", "employee", "employee_name", "employee_code", "department_name", "basic_salary", "housing_allowance",
-                  "transport_allowance", "meal_allowance", "other_allowances", "daily_hours", "effective_from",
+                  "transport_allowance", "meal_allowance", "other_allowances", "daily_hours", "effective_from", "branch",
                   "total_allowances", "hour_value", "created_at", "updated_at"]
 
     def get_total_allowances(self, o):
